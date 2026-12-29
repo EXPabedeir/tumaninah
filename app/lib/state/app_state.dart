@@ -56,7 +56,7 @@ class AppState extends ChangeNotifier {
   String reciterId = 'husary_muallim';
   int repeatCount = 0; // 0 = continuous recitation (no repeat); 3 in Kids mode
   bool repeatPromptShown = false;
-  int lastPage = 604; // Starts on Al-Ikhlas / Juz Amma or page 1
+  int lastPage = 1; // Starts on Surah Al-Fatiha (Page 1)
   List<int> bookmarkedPages = [1, 293, 562];
 
   // Adhkar & Daily Count Log
@@ -95,7 +95,7 @@ class AppState extends ChangeNotifier {
     reciterId = _prefs.getString('reciterId') ?? 'husary_muallim';
     repeatCount = _prefs.getInt('repeatCount') ?? (persona == PersonaMode.kids ? 3 : 0);
     repeatPromptShown = _prefs.getBool('repeatPromptShown') ?? false;
-    lastPage = _prefs.getInt('lastPage') ?? 562;
+    lastPage = _prefs.getInt('lastPage') ?? 1;
     autoAdvance = _prefs.getBool('autoAdvance') ?? true;
     kidsPoints = _prefs.getInt('kidsPoints') ?? 65;
 
@@ -256,6 +256,28 @@ class AppState extends ChangeNotifier {
       isCustom: true,
     );
     customAdhkar = [...customAdhkar, item];
+    _prefs.setString('customAdhkar', jsonEncode(customAdhkar.map((e) => e.toJson()).toList()));
+    notifyListeners();
+  }
+
+  void addCustomAdhkarBatch(List<({String text, int targetCount})> entries) {
+    if (entries.isEmpty) return;
+    final baseTs = DateTime.now().millisecondsSinceEpoch;
+    final newItems = <DhikrItem>[];
+    for (int i = 0; i < entries.length; i++) {
+      final t = entries[i].text.trim();
+      if (t.isEmpty) continue;
+      newItems.add(DhikrItem(
+        id: 'custom_${baseTs}_$i',
+        textAr: t,
+        textEn: t,
+        targetCount: entries[i].targetCount.clamp(1, 100000),
+        categoryId: 'custom',
+        isCustom: true,
+      ));
+    }
+    if (newItems.isEmpty) return;
+    customAdhkar = [...customAdhkar, ...newItems];
     _prefs.setString('customAdhkar', jsonEncode(customAdhkar.map((e) => e.toJson()).toList()));
     notifyListeners();
   }

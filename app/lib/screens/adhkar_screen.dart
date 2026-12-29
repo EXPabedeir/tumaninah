@@ -108,80 +108,307 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
     final textCtrl = TextEditingController();
     final customCountCtrl = TextEditingController();
     int selectedTarget = 33;
+    final staged = <({String text, int targetCount})>[];
+
+    final suggestions = [
+      (text: ar ? 'أستغفر الله العظيم وأتوب إليه' : 'Astaghfirullah al-Azim', count: 100),
+      (text: ar ? 'اللهم صلِّ وسلِّم على نبينا محمد' : 'Allahumma salli ala Muhammad', count: 100),
+      (text: ar ? 'لا حول ولا قوة إلا بالله' : 'La hawla wa la quwwata illa billah', count: 33),
+      (text: ar ? 'سبحان الله وبحمده، سبحان الله العظيم' : 'SubhanAllahi wa bihamdihi', count: 100),
+      (text: ar ? 'لا إله إلا أنت سبحانك إني كنت من الظالمين' : 'La ilaha illa Anta Subhanaka', count: 33),
+    ];
+
+    void addCurrentToStage(StateSetter setSheetState) {
+      final txt = textCtrl.text.trim();
+      if (txt.isEmpty) return;
+      final customNum = int.tryParse(customCountCtrl.text.trim());
+      final finalTarget = (customNum != null && customNum > 0) ? customNum : selectedTarget;
+      setSheetState(() {
+        staged.add((text: txt, targetCount: finalTarget));
+        textCtrl.clear();
+        customCountCtrl.clear();
+      });
+    }
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 18, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99)))),
-              const SizedBox(height: 14),
-              Text(ar ? 'أضف ذكرك الخاص وحدد العدد' : 'Write Custom Dhikr & Target Count', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary)),
-              const SizedBox(height: 12),
-              TextField(
-                controller: textCtrl,
-                decoration: InputDecoration(
-                  hintText: ar ? 'مثال: أستغفر الله العظيم وأتوب إليه' : 'e.g. Astaghfirullah al-Azim',
-                  filled: true,
-                  fillColor: c.canvas,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        builder: (ctx, setSheetState) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.84,
+          maxChildSize: 0.94,
+          minChildSize: 0.55,
+          builder: (_, scrollCtrl) => Padding(
+            padding: EdgeInsets.fromLTRB(20, 14, 20, MediaQuery.of(ctx).viewInsets.bottom + 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99)))),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: c.surfaceEmerald, borderRadius: BorderRadius.circular(14)),
+                      child: Icon(Icons.playlist_add_rounded, color: c.primary, size: 22),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ar ? 'أنشئ قائمة أذكارك الخاصة' : 'Build Your Custom Adhkar List',
+                            style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.bold, color: c.textPrimary),
+                          ),
+                          Text(
+                            ar ? 'أضف ذكراً أو أكثر وسينتقل العداد بينهم تلقائياً' : 'Add one or multiple Dhikr — auto-advances smoothly',
+                            style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 14),
-              Text(ar ? 'العدد المستهدف قبل الانتقال التلقائي:' : 'Target count before auto-advance:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textSecondary)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [7, 33, 100, 1000].map((cnt) {
-                  return ChoiceChip(
-                    label: Text(ar ? TajweedParser.toArabicDigits(cnt) : '$cnt'),
-                    selected: selectedTarget == cnt && customCountCtrl.text.isEmpty,
-                    onSelected: (_) => setSheetState(() {
-                      selectedTarget = cnt;
-                      customCountCtrl.clear();
-                    }),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: customCountCtrl,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => setSheetState(() {}),
-                decoration: InputDecoration(
-                  hintText: ar ? 'أو اكتب أي عدد مخصص (مثلاً: 40 أو 70)...' : 'Or type any custom count (e.g. 40, 70)...',
-                  filled: true,
-                  fillColor: c.canvas,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                const SizedBox(height: 14),
+                Expanded(
+                  child: ListView(
+                    controller: scrollCtrl,
+                    children: [
+                      // Quick 1-Tap Luxury Suggestions
+                      Text(
+                        ar ? 'إضافة سريعة بلمسة واحدة:' : 'Quick 1-Tap Suggestions:',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.accentGold),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 7,
+                        runSpacing: 7,
+                        children: suggestions.map((s) {
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () => setSheetState(() => staged.add((text: s.text, targetCount: s.count))),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: c.surfaceGold,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: c.accentGold.withValues(alpha: 0.4)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.add_circle_outline_rounded, size: 15, color: c.primary),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      '${s.text} (${ar ? TajweedParser.toArabicDigits(s.count) : s.count})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textPrimary),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Custom Dhikr Input Card
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: c.canvas,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: c.borderSubtle),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(ar ? 'أو اكتب ذكرك وحدد عدده:' : 'Or write your own Dhikr & target:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: textCtrl,
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) => addCurrentToStage(setSheetState),
+                              decoration: InputDecoration(
+                                hintText: ar ? 'اكتب الذكر هنا...' : 'Type your Dhikr here...',
+                                filled: true,
+                                fillColor: c.surface,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.borderSubtle)),
+                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.borderSubtle)),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Wrap(
+                                    spacing: 6,
+                                    children: [7, 33, 100, 1000].map((cnt) {
+                                      final sel = selectedTarget == cnt && customCountCtrl.text.isEmpty;
+                                      return ChoiceChip(
+                                        label: Text(ar ? TajweedParser.toArabicDigits(cnt) : '$cnt', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: sel ? c.textOnPrimary : c.textPrimary)),
+                                        selected: sel,
+                                        selectedColor: c.primary,
+                                        backgroundColor: c.surface,
+                                        onSelected: (_) => setSheetState(() {
+                                          selectedTarget = cnt;
+                                          customCountCtrl.clear();
+                                        }),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: customCountCtrl,
+                                    keyboardType: TextInputType.number,
+                                    onChanged: (_) => setSheetState(() {}),
+                                    decoration: InputDecoration(
+                                      hintText: ar ? 'عدد مخصص (مثلاً ٤٠)' : 'Custom count (e.g. 40)',
+                                      filled: true,
+                                      fillColor: c.surface,
+                                      isDense: true,
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.borderSubtle)),
+                                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.borderSubtle)),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: c.surfaceEmerald,
+                                    foregroundColor: c.primary,
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  ),
+                                  onPressed: () => addCurrentToStage(setSheetState),
+                                  icon: const Icon(Icons.add_rounded, size: 18),
+                                  label: Text(ar ? 'أضف للقائمة' : 'Add to List', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Live Staged List Preview
+                      if (staged.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              ar ? 'الأذكار الجاهزة للحفظ (${TajweedParser.toArabicDigits(staged.length)})' : 'Ready to Save (${staged.length})',
+                              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.primary),
+                            ),
+                            TextButton(
+                              onPressed: () => setSheetState(() => staged.clear()),
+                              child: Text(ar ? 'مسح الكل' : 'Clear', style: TextStyle(fontSize: 12, color: c.danger)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        ...staged.asMap().entries.map((entry) {
+                          final i = entry.key;
+                          final item = entry.value;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: c.surfaceEmerald.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: c.primary.withValues(alpha: 0.25)),
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 13,
+                                  backgroundColor: c.primary,
+                                  child: Text(
+                                    ar ? TajweedParser.toArabicDigits(i + 1) : '${i + 1}',
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.textOnPrimary),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(item.text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(color: c.surfaceGold, borderRadius: BorderRadius.circular(999)),
+                                  child: Text(
+                                    ar ? '${TajweedParser.toArabicDigits(item.targetCount)}×' : '${item.targetCount}×',
+                                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.accentGold),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                InkWell(
+                                  onTap: () => setSheetState(() => staged.removeAt(i)),
+                                  child: Icon(Icons.close_rounded, size: 18, color: c.textSecondary),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.primary,
-                  foregroundColor: c.textOnPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.primary,
+                    foregroundColor: c.textOnPrimary,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  onPressed: () {
+                    // Also include whatever is currently typed in the text box!
+                    if (textCtrl.text.trim().isNotEmpty) {
+                      final customNum = int.tryParse(customCountCtrl.text.trim());
+                      final finalTarget = (customNum != null && customNum > 0) ? customNum : selectedTarget;
+                      staged.add((text: textCtrl.text.trim(), targetCount: finalTarget));
+                    }
+                    if (staged.isEmpty) return;
+                    widget.state.addCustomAdhkarBatch(staged);
+                    Navigator.pop(ctx);
+                    _selectCategory('custom');
+                    TumaToast.show(
+                      context,
+                      ar
+                          ? 'تمت إضافة ${TajweedParser.toArabicDigits(staged.length)} إلى أذكارك المخصصة ✨'
+                          : 'Added ${staged.length} items to Custom Adhkar ✨',
+                      icon: Icons.playlist_add_check_rounded,
+                    );
+                  },
+                  icon: const Icon(Icons.check_rounded),
+                  label: Text(
+                    staged.isNotEmpty
+                        ? (ar
+                            ? 'حفظ القائمة وبدء التسبيح (${TajweedParser.toArabicDigits(staged.length)})'
+                            : 'Save List & Start (${staged.length})')
+                        : (ar ? 'حفظ وبدء التسبيح الآن' : 'Save & Start Counting'),
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  ),
                 ),
-                onPressed: () {
-                  if (textCtrl.text.trim().isEmpty) return;
-                  final customNum = int.tryParse(customCountCtrl.text.trim());
-                  final finalTarget = (customNum != null && customNum > 0) ? customNum : selectedTarget;
-                  widget.state.addCustomDhikr(textCtrl.text, finalTarget);
-                  Navigator.pop(ctx);
-                  _selectCategory('custom');
-                },
-                icon: const Icon(Icons.check_rounded),
-                label: Text(ar ? 'حفظ وبدء التسبيح الآن' : 'Save & Start Counting'),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -294,8 +521,8 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                       ),
                       onPressed: _openAddCustomDhikrSheet,
-                      icon: const Icon(Icons.add_rounded, size: 16),
-                      label: Text(ar ? 'اكتب ذكراً' : 'Write', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      icon: const Icon(Icons.playlist_add_rounded, size: 17),
+                      label: Text(ar ? 'قائمة أذكار' : 'Add List', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),

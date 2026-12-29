@@ -44,8 +44,8 @@ class MainActivity : FlutterActivity() {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "updateWidget" -> {
-                    val lastPage = call.argument<Int>("lastPage") ?: 562
-                    val surahName = call.argument<String>("surahName") ?: "سورة الملك"
+                    val lastPage = call.argument<Int>("lastPage") ?: 1
+                    val surahName = call.argument<String>("surahName") ?: "سورة الفاتحة"
                     val todayAdhkar = call.argument<Int>("todayAdhkar") ?: 0
                     val dailyGoal = call.argument<Int>("dailyGoal") ?: 300
 

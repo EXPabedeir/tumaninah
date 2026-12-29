@@ -56,7 +56,7 @@ class WidgetSyncService {
     required int dailyGoal,
   }) async {
     try {
-      String surahName = 'سورة الملك';
+      String surahName = 'سورة الفاتحة';
       if (QuranRepository.instance.isLoaded) {
         final ayahs = QuranRepository.instance.ayahsForPage(lastPage);
         if (ayahs.isNotEmpty) {

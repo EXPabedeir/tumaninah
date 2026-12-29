@@ -40,8 +40,8 @@ class HomeScreen extends StatelessWidget {
     final pageAyahs = QuranRepository.instance.ayahsForPage(state.lastPage);
     final surahName = pageAyahs.isNotEmpty
         ? (ar ? TajweedParser.cleanArabicTitle(pageAyahs.first.surahNameAr) : pageAyahs.first.surahNameEn)
-        : (ar ? 'سورة الملك' : 'Surah Al-Mulk');
-    final juzNum = pageAyahs.isNotEmpty ? pageAyahs.first.juz : 29;
+        : (ar ? 'سورة الفاتحة' : 'Surah Al-Fatiha');
+    final juzNum = pageAyahs.isNotEmpty ? pageAyahs.first.juz : 1;
     final progress = (state.totalAdhkarToday / state.dailyAdhkarGoal).clamp(0.0, 1.0);
 
     final isLandscape = MediaQuery.orientationOf(context) == Orientation.landscape || MediaQuery.of(context).size.width >= 720;
@@ -395,7 +395,7 @@ class HomeScreen extends StatelessWidget {
     final pageAyahs = QuranRepository.instance.ayahsForPage(state.lastPage);
     final surahName = pageAyahs.isNotEmpty
         ? (ar ? TajweedParser.cleanArabicTitle(pageAyahs.first.surahNameAr) : pageAyahs.first.surahNameEn)
-        : (ar ? 'سورة الملك' : 'Surah Al-Mulk');
+        : (ar ? 'سورة الفاتحة' : 'Surah Al-Fatiha');
     final dailyWirdProgress = (state.totalAdhkarToday / 50).clamp(0.0, 1.0);
 
     return SafeArea(

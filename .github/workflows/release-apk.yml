@@ -59,7 +59,7 @@ jobs:
           EOF
           fi
 
-      - name: Build Android Release APK (Universal: arm64 + armeabi-v7a + x86_64)
+      - name: "Build Android Release APK (Universal)"
         working-directory: app
         run: |
           flutter build apk --release --android-skip-build-dependency-validation

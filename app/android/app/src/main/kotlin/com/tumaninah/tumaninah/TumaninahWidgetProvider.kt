@@ -46,8 +46,8 @@ class TumaninahWidgetProvider : AppWidgetProvider() {
             appWidgetId: Int
         ) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val lastPage = prefs.getInt("lastPage", 562)
-            val surahName = prefs.getString("surahName", "سورة الملك") ?: "سورة الملك"
+            val lastPage = prefs.getInt("lastPage", 1)
+            val surahName = prefs.getString("surahName", "سورة الفاتحة") ?: "سورة الفاتحة"
             val todayAdhkar = prefs.getInt("todayAdhkar", 0)
             val dailyGoal = prefs.getInt("dailyGoal", 300)
 

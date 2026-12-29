@@ -26,7 +26,7 @@ class _MushafScreenState extends State<MushafScreen> {
   late PageController _pageController;
   final AudioPlayer _audioPlayer = AudioPlayer();
 
-  int _currentPage = 562;
+  int _currentPage = 1;
   int? _activeAyahGlobal; // Highlighted ayah during listening/repeat
   AyahModel? _selectedAyah; // Highlighted ayah when user taps to inspect/play/copy
   bool _isPlaying = false;
