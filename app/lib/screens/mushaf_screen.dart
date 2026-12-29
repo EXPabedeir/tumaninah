@@ -731,10 +731,14 @@ class _MushafScreenState extends State<MushafScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Stack(
+                        alignment: Alignment.center,
                         children: [
-                          _circleBtn(c, Icons.list_rounded, _openSurahPicker, tooltip: ar ? 'فهرس السور' : 'Surahs'),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: _circleBtn(c, Icons.list_rounded, _openSurahPicker, tooltip: ar ? 'فهرس السور' : 'Surahs'),
+                          ),
+                          // Always 100% dead-center regardless of asymmetric side buttons!
                           InkWell(
                             onTap: _openSurahPicker,
                             borderRadius: BorderRadius.circular(999),
@@ -766,17 +770,21 @@ class _MushafScreenState extends State<MushafScreen> {
                               ),
                             ),
                           ),
-                          Row(
-                            children: [
-                              _circleBtn(
-                                c,
-                                isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                                () => widget.state.toggleBookmark(_currentPage),
-                                iconColor: isBookmarked ? c.accentGold : c.textPrimary,
-                              ),
-                              const SizedBox(width: 6),
-                              _circleBtn(c, Icons.tune_rounded, _openQuickSettings),
-                            ],
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _circleBtn(
+                                  c,
+                                  isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                                  () => widget.state.toggleBookmark(_currentPage),
+                                  iconColor: isBookmarked ? c.accentGold : c.textPrimary,
+                                ),
+                                const SizedBox(width: 6),
+                                _circleBtn(c, Icons.tune_rounded, _openQuickSettings),
+                              ],
+                            ),
                           ),
                         ],
                       ),

@@ -43,13 +43,275 @@ class HomeScreen extends StatelessWidget {
     final juzNum = pageAyahs.isNotEmpty ? pageAyahs.first.juz : 29;
     final progress = (state.totalAdhkarToday / state.dailyAdhkarGoal).clamp(0.0, 1.0);
 
+    final isLandscape = MediaQuery.orientationOf(context) == Orientation.landscape || MediaQuery.of(context).size.width >= 720;
+
+    final heroCard = TumaFadeSlide(
+      delayMs: 50,
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: isDark
+                ? const [Color(0xFF19352A), Color(0xFF12241D)]
+                : const [Color(0xFF1F5642), Color(0xFF143B2D)],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF1F5642).withValues(alpha: isDark ? 0.25 : 0.22),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    ar ? 'أكمل القراءة • تجويد ملوّن' : 'Continue Reading • Tajweed',
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFE8CFA0)),
+                  ),
+                ),
+                Text(
+                  ar
+                      ? 'ص ${TajweedParser.toArabicDigits(state.lastPage)} • جزء ${TajweedParser.toArabicDigits(juzNum)}'
+                      : 'p. ${state.lastPage} • Juz $juzNum',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFCDE5D9)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              surahName,
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white, height: 1.25),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              ar ? 'استمع وردّد وراء الشيخ أو اقرأ بوضع الصفحة الكاملة' : 'Listen & repeat with Sheikh or read in full-page mode',
+              style: TextStyle(fontSize: 12.5, color: Colors.white.withValues(alpha: 0.78)),
+            ),
+            const SizedBox(height: 18),
+            TumaPressable(
+              onTap: onOpenMushaf,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFAF8F4),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.menu_book_rounded, size: 19, color: Color(0xFF1F5642)),
+                    const SizedBox(width: 8),
+                    Text(
+                      ar ? 'افتح المصحف الآن' : 'Open Mushaf Now',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1F5642)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final adhkarCard = TumaFadeSlide(
+      delayMs: 120,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: c.borderSubtle),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: c.surfaceGold, borderRadius: BorderRadius.circular(11)),
+                      child: Icon(Icons.auto_awesome_rounded, size: 18, color: c.accentGold),
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(ar ? 'أذكارك اليوم' : 'Today’s Adhkar', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                        Text(ar ? 'العدّاد ينتقل تلقائياً للذكر التالي' : 'Auto-advances smoothly to next Dhikr', style: TextStyle(fontSize: 11, color: c.textSecondary)),
+                      ],
+                    ),
+                  ],
+                ),
+                TumaAnimatedCounter(
+                  text: ar
+                      ? '${TajweedParser.toArabicDigits(state.totalAdhkarToday)} / ${TajweedParser.toArabicDigits(state.dailyAdhkarGoal)}'
+                      : '${state.totalAdhkarToday} / ${state.dailyAdhkarGoal}',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c.primary),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: progress),
+                duration: const Duration(milliseconds: 500),
+                curve: Curves.easeOutCubic,
+                builder: (_, val, _) => LinearProgressIndicator(
+                  value: val,
+                  minHeight: 8,
+                  backgroundColor: c.surfaceSubtle,
+                  color: c.accentGold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TumaPressable(
+              onTap: onOpenAdhkar,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(color: c.surfaceEmerald, borderRadius: BorderRadius.circular(14)),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.touch_app_rounded, size: 18, color: c.primary),
+                    const SizedBox(width: 8),
+                    Text(ar ? 'ابدأ التسبيح التلقائي' : 'Start Auto-Counter', style: TextStyle(fontWeight: FontWeight.bold, color: c.primary)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final shortcutsGrid = TumaFadeSlide(
+      delayMs: 180,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _shortcutCard(
+                  c,
+                  icon: Icons.wb_sunny_outlined,
+                  title: ar ? 'أذكار الصباح' : 'Morning Adhkar',
+                  sub: ar ? 'بداية هادئة' : 'Calm start',
+                  onTap: onOpenAdhkar,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _shortcutCard(
+                  c,
+                  icon: Icons.nights_stay_outlined,
+                  title: ar ? 'أذكار المساء' : 'Evening Adhkar',
+                  sub: ar ? 'سكينة المساء' : 'Evening peace',
+                  onTap: onOpenAdhkar,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _shortcutCard(
+                  c,
+                  icon: Icons.mosque_outlined,
+                  title: ar ? 'أذكار بعد الصلاة' : 'After Prayer',
+                  sub: ar ? '٣٣ – ٣٣ – ٣٤ تلقائي' : '33-33-34 auto',
+                  onTap: onOpenAdhkar,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _shortcutCard(
+                  c,
+                  icon: Icons.bookmark_outline_rounded,
+                  title: ar ? 'العلامات المحفوظة' : 'Bookmarks',
+                  sub: ar ? '${TajweedParser.toArabicDigits(state.bookmarkedPages.length)} صفحات محفوظة' : '${state.bookmarkedPages.length} saved pages',
+                  onTap: onOpenMushaf,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final ayahCard = TumaFadeSlide(
+      delayMs: 240,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: c.surfaceGold,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: c.accentGold.withValues(alpha: 0.4)),
+        ),
+        child: Column(
+          children: [
+            Text(
+              ar ? '❁  وقفة طمأنينة  ❁' : '❁  Verse of Tranquility  ❁',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.accentGold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Amiri',
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+                color: c.primary,
+                height: 1.6,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              ar ? 'سورة الرعد • آية ٢٨' : 'Surah Ar-Ra’d • Ayah 28',
+              style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
+          constraints: BoxConstraints(maxWidth: isLandscape ? 1100 : 720),
           child: ListView(
             physics: const ClampingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              isLandscape ? 44 : 20,
+              isLandscape ? 10 : 14,
+              20,
+              20,
+            ),
             children: [
               // Modern Top Greeting Header
               Row(
@@ -60,7 +322,7 @@ class HomeScreen extends StatelessWidget {
                     children: [
                       Text(
                         ar ? 'السلام عليكم' : 'As-salamu alaykum',
-                        style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold, color: c.textPrimary, height: 1.2),
+                        style: TextStyle(fontSize: isLandscape ? 22 : 25, fontWeight: FontWeight.bold, color: c.textPrimary, height: 1.2),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -80,269 +342,45 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: isLandscape ? 12 : 18),
 
-              // Pillar 1: Luxury Emerald Gradient Hero Card (Continue Reading)
-              TumaFadeSlide(
-                delayMs: 50,
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: AlignmentDirectional.topStart,
-                      end: AlignmentDirectional.bottomEnd,
-                      colors: isDark
-                          ? const [Color(0xFF19352A), Color(0xFF12241D)]
-                          : const [Color(0xFF1F5642), Color(0xFF143B2D)],
-                    ),
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF1F5642).withValues(alpha: isDark ? 0.25 : 0.22),
-                        blurRadius: 22,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              ar ? 'أكمل القراءة • تجويد ملوّن' : 'Continue Reading • Tajweed',
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFE8CFA0)),
-                            ),
-                          ),
-                          Text(
-                            ar
-                                ? 'ص ${TajweedParser.toArabicDigits(state.lastPage)} • جزء ${TajweedParser.toArabicDigits(juzNum)}'
-                                : 'p. ${state.lastPage} • Juz $juzNum',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFCDE5D9)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        surahName,
-                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white, height: 1.25),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        ar ? 'استمع وردّد وراء الشيخ أو اقرأ بوضع الصفحة الكاملة' : 'Listen & repeat with Sheikh or read in full-page mode',
-                        style: TextStyle(fontSize: 12.5, color: Colors.white.withValues(alpha: 0.78)),
-                      ),
-                      const SizedBox(height: 18),
-                      TumaPressable(
-                        onTap: onOpenMushaf,
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFAF8F4),
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.menu_book_rounded, size: 19, color: Color(0xFF1F5642)),
-                              const SizedBox(width: 8),
-                              Text(
-                                ar ? 'افتح المصحف الآن' : 'Open Mushaf Now',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1F5642)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Pillar 2: Smart Auto-Advance Adhkar Card
-              TumaFadeSlide(
-                delayMs: 120,
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: c.surface,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: c.borderSubtle),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 34,
-                                height: 34,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(color: c.surfaceGold, borderRadius: BorderRadius.circular(11)),
-                                child: Icon(Icons.auto_awesome_rounded, size: 18, color: c.accentGold),
-                              ),
-                              const SizedBox(width: 10),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(ar ? 'أذكارك اليوم' : 'Today’s Adhkar', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                                  Text(ar ? 'العدّاد ينتقل تلقائياً للذكر التالي' : 'Auto-advances smoothly to next Dhikr', style: TextStyle(fontSize: 11, color: c.textSecondary)),
-                                ],
-                              ),
-                            ],
-                          ),
-                          TumaAnimatedCounter(
-                            text: ar
-                                ? '${TajweedParser.toArabicDigits(state.totalAdhkarToday)} / ${TajweedParser.toArabicDigits(state.dailyAdhkarGoal)}'
-                                : '${state.totalAdhkarToday} / ${state.dailyAdhkarGoal}',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c.primary),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(99),
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: progress),
-                          duration: const Duration(milliseconds: 500),
-                          curve: Curves.easeOutCubic,
-                          builder: (_, val, _) => LinearProgressIndicator(
-                            value: val,
-                            minHeight: 8,
-                            backgroundColor: c.surfaceSubtle,
-                            color: c.accentGold,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TumaPressable(
-                        onTap: onOpenAdhkar,
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          decoration: BoxDecoration(color: c.surfaceEmerald, borderRadius: BorderRadius.circular(14)),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.touch_app_rounded, size: 18, color: c.primary),
-                              const SizedBox(width: 8),
-                              Text(ar ? 'ابدأ التسبيح التلقائي' : 'Start Auto-Counter', style: TextStyle(fontWeight: FontWeight.bold, color: c.primary)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Quick 2x2 Action Grid (Fills space cleanly with genuinely useful 1-tap actions!)
-              TumaFadeSlide(
-                delayMs: 180,
-                child: Column(
+              // Landscape / Tablet: 2-Column Bento Dashboard (Rich UX, zero wasted space!)
+              if (isLandscape)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _shortcutCard(
-                            c,
-                            icon: Icons.wb_sunny_outlined,
-                            title: ar ? 'أذكار الصباح' : 'Morning Adhkar',
-                            sub: ar ? 'بداية هادئة' : 'Calm start',
-                            onTap: onOpenAdhkar,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _shortcutCard(
-                            c,
-                            icon: Icons.nights_stay_outlined,
-                            title: ar ? 'أذكار المساء' : 'Evening Adhkar',
-                            sub: ar ? 'سكينة المساء' : 'Evening peace',
-                            onTap: onOpenAdhkar,
-                          ),
-                        ),
-                      ],
+                    Expanded(
+                      flex: 11,
+                      child: Column(
+                        children: [
+                          heroCard,
+                          const SizedBox(height: 12),
+                          ayahCard,
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _shortcutCard(
-                            c,
-                            icon: Icons.mosque_outlined,
-                            title: ar ? 'أذكار بعد الصلاة' : 'After Prayer',
-                            sub: ar ? '٣٣ – ٣٣ – ٣٤ تلقائي' : '33-33-34 auto',
-                            onTap: onOpenAdhkar,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _shortcutCard(
-                            c,
-                            icon: Icons.bookmark_outline_rounded,
-                            title: ar ? 'العلامات المحفوظة' : 'Bookmarks',
-                            sub: ar ? '${TajweedParser.toArabicDigits(state.bookmarkedPages.length)} صفحات محفوظة' : '${state.bookmarkedPages.length} saved pages',
-                            onTap: onOpenMushaf,
-                          ),
-                        ),
-                      ],
+                    const SizedBox(width: 14),
+                    Expanded(
+                      flex: 10,
+                      child: Column(
+                        children: [
+                          adhkarCard,
+                          const SizedBox(height: 12),
+                          shortcutsGrid,
+                        ],
+                      ),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Calm Ayah of the Day Card (Bundled Amiri font — fills bottom space gracefully!)
-              TumaFadeSlide(
-                delayMs: 240,
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: c.surfaceGold,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: c.accentGold.withValues(alpha: 0.4)),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        ar ? '❁  وقفة طمأنينة  ❁' : '❁  Verse of Tranquility  ❁',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.accentGold),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Amiri',
-                          fontSize: 23,
-                          fontWeight: FontWeight.bold,
-                          color: c.primary,
-                          height: 1.6,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        ar ? 'سورة الرعد • آية ٢٨' : 'Surah Ar-Ra’d • Ayah 28',
-                        style: TextStyle(fontSize: 11.5, color: c.textSecondary),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                )
+              else ...[
+                heroCard,
+                const SizedBox(height: 14),
+                adhkarCard,
+                const SizedBox(height: 14),
+                shortcutsGrid,
+                const SizedBox(height: 14),
+                ayahCard,
+              ],
             ],
           ),
         ),
