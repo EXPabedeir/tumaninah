@@ -99,6 +99,32 @@ class MainActivity : FlutterActivity() {
                         result.success(false)
                     }
                 }
+                "openWidgetPermissions" -> {
+                    // On Xiaomi MIUI, "Home screen shortcuts" must be enabled for pinning widgets!
+                    try {
+                        val miuiIntent = Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+                            setClassName(
+                                "com.miui.securitycenter",
+                                "com.miui.permcenter.permissions.PermissionsEditorActivity"
+                            )
+                            putExtra("extra_pkgname", packageName)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(miuiIntent)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        try {
+                            val settingsIntent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = android.net.Uri.parse("package:$packageName")
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(settingsIntent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }

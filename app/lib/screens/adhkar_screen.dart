@@ -301,16 +301,58 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            const SizedBox(height: 12),
+            // Modern Full-Width Pill Selector (never clips!) + "..." Sheet for all categories
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: c.surfaceSubtle,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: c.borderSubtle),
+              ),
               child: Row(
                 children: [
-                  _catChip(c, 'after_prayer', ar ? 'بعد الصلاة' : 'After Prayer'),
-                  _catChip(c, 'morning', ar ? 'الصباح' : 'Morning'),
-                  _catChip(c, 'evening', ar ? 'المساء' : 'Evening'),
-                  _catChip(c, 'custom', ar ? 'أذكاري المخصصة' : 'My Custom'),
-                  if (widget.state.persona == PersonaMode.kids) _catChip(c, 'kids', ar ? 'أذكار البطل ⭐' : 'Kids ⭐'),
+                  Expanded(child: _modernPill(c, 'after_prayer', ar ? 'بعد الصلاة' : 'Prayer')),
+                  const SizedBox(width: 4),
+                  Expanded(child: _modernPill(c, 'morning', ar ? 'الصباح' : 'Morning')),
+                  const SizedBox(width: 4),
+                  Expanded(child: _modernPill(c, 'evening', ar ? 'المساء' : 'Evening')),
+                  const SizedBox(width: 4),
+                  // More categories button ("•••") -> opens full luxury category picker dialog/sheet!
+                  InkWell(
+                    onTap: _openAllCategoriesSheet,
+                    borderRadius: BorderRadius.circular(14),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: (_selectedCategoryId == 'custom' || _selectedCategoryId == 'kids')
+                            ? c.primary
+                            : c.surface,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.more_horiz_rounded,
+                            size: 19,
+                            color: (_selectedCategoryId == 'custom' || _selectedCategoryId == 'kids')
+                                ? c.textOnPrimary
+                                : c.primary,
+                          ),
+                          if (_selectedCategoryId == 'custom' || _selectedCategoryId == 'kids') ...[
+                            const SizedBox(width: 4),
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(color: c.accentGold, shape: BoxShape.circle),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -578,16 +620,174 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
     );
   }
 
-  Widget _catChip(TumaColors c, String id, String label) {
+  Widget _modernPill(TumaColors c, String id, String label) {
     final sel = _selectedCategoryId == id;
-    return Padding(
-      padding: const EdgeInsets.only(left: 8, right: 2),
-      child: ChoiceChip(
-        label: Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: sel ? c.textOnPrimary : c.textPrimary)),
-        selected: sel,
-        selectedColor: c.primary,
-        backgroundColor: c.surface,
-        onSelected: (_) => _selectCategory(id),
+    return InkWell(
+      onTap: () => _selectCategory(id),
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: sel ? c.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: sel
+              ? [BoxShadow(color: c.primary.withValues(alpha: 0.22), blurRadius: 8, offset: const Offset(0, 3))]
+              : null,
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: sel ? FontWeight.bold : FontWeight.w600,
+            color: sel ? c.textOnPrimary : c.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openAllCategoriesSheet() {
+    final c = TumaColors.of(context);
+    final ar = widget.state.isAr;
+
+    final entries = [
+      (
+        id: 'after_prayer',
+        title: ar ? 'أذكار بعد الصلاة' : 'After Prayer Adhkar',
+        subtitle: ar ? 'سبحان الله • الحمد لله • الله أكبر' : 'SubhanAllah • Alhamdulillah • Allahu Akbar',
+        count: _itemsFor('after_prayer').length,
+        icon: Icons.mosque_rounded,
+      ),
+      (
+        id: 'morning',
+        title: ar ? 'أذكار الصباح' : 'Morning Adhkar',
+        subtitle: ar ? 'حصن المسلم في بداية اليوم' : 'Peace & protection for your morning',
+        count: _itemsFor('morning').length,
+        icon: Icons.wb_sunny_rounded,
+      ),
+      (
+        id: 'evening',
+        title: ar ? 'أذكار المساء' : 'Evening Adhkar',
+        subtitle: ar ? 'سكينة وطمأنينة آخر اليوم' : 'Calm & serenity for your evening',
+        count: _itemsFor('evening').length,
+        icon: Icons.nights_stay_rounded,
+      ),
+      (
+        id: 'custom',
+        title: ar ? 'أذكاري المخصصة' : 'My Custom Adhkar',
+        subtitle: ar ? 'الأذكار التي أضفتها بعددك الخاص' : 'Your personal custom Dhikr list',
+        count: widget.state.customAdhkar.length,
+        icon: Icons.edit_note_rounded,
+      ),
+      (
+        id: 'kids',
+        title: ar ? 'أذكار البطل الصغير ⭐' : 'Kids Easy Adhkar ⭐',
+        subtitle: ar ? 'أذكار قصيرة ومحببة للأطفال' : 'Short joyful Dhikr for kids',
+        count: _itemsFor('kids').length,
+        icon: Icons.stars_rounded,
+      ),
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99)))),
+            const SizedBox(height: 16),
+            Text(
+              ar ? 'اختر باقة الأذكار' : 'Choose Adhkar Collection',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary),
+            ),
+            const SizedBox(height: 14),
+            ...entries.map((e) {
+              final sel = _selectedCategoryId == e.id;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _selectCategory(e.id);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    decoration: BoxDecoration(
+                      color: sel ? c.surfaceEmerald : c.canvas,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: sel ? c.primary : c.borderSubtle, width: sel ? 1.6 : 1),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: sel ? c.primary : c.surfaceGold,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(e.icon, size: 20, color: sel ? c.textOnPrimary : c.accentGold),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(e.title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: sel ? c.primary : c.textPrimary)),
+                              const SizedBox(height: 2),
+                              Text(e.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: sel ? c.primary.withValues(alpha: 0.14) : c.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            ar ? '${TajweedParser.toArabicDigits(e.count)} ذكر' : '${e.count}',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: sel ? c.primary : c.textSecondary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+            const SizedBox(height: 4),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: c.primary,
+                foregroundColor: c.textOnPrimary,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _openAddCustomDhikrSheet();
+              },
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(ar ? 'اكتب ذكراً خاصاً جديداً' : 'Create Custom Dhikr', style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -162,6 +162,19 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: c.textSecondary,
+                        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+                      ),
+                      onPressed: () => WidgetSyncService.openWidgetPermissions(),
+                      icon: const Icon(Icons.security_rounded, size: 15),
+                      label: Text(
+                        ar ? 'لم تظهر في شاومي؟ فعّل "اختصارات الشاشة الرئيسية" من هنا' : 'Not appearing on Xiaomi? Enable Home Screen Shortcuts',
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   ],
                 ),
               ),

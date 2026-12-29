@@ -43,6 +43,13 @@ class WidgetSyncService {
     }
   }
 
+  /// Opens Xiaomi MIUI App Permissions (or Android App Settings) so user can allow "Home screen shortcuts".
+  static Future<void> openWidgetPermissions() async {
+    try {
+      await _channel.invokeMethod('openWidgetPermissions');
+    } catch (_) {}
+  }
+
   static Future<void> sync({
     required int lastPage,
     required int todayAdhkar,

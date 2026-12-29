@@ -2,6 +2,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/tasbih_widget_description"
     android:initialLayout="@layout/tasbih_widget"
+    android:previewImage="@mipmap/ic_launcher"
     android:previewLayout="@layout/tasbih_widget"
     android:minWidth="180dp"
     android:minHeight="100dp"
