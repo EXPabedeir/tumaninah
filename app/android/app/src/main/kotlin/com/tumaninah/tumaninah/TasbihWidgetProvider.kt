@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 
 class TasbihWidgetProvider : AppWidgetProvider() {
@@ -18,6 +20,16 @@ class TasbihWidgetProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updateWidget(context, appWidgetManager, appWidgetId)
         }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        updateWidget(context, appWidgetManager, appWidgetId)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -113,18 +125,32 @@ class TasbihWidgetProvider : AppWidgetProvider() {
             val count = prefs.getInt("tasbihCount", 0)
             val todayTotal = prefs.getInt("todayAdhkar", 0)
 
+            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+            val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+            val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+            val isCompactWidth = minWidth in 1..225
+            val isCompactHeight = minHeight in 1..115
+
             val views = RemoteViews(context.packageName, R.layout.tasbih_widget)
             views.setTextViewText(R.id.tasbih_phrase, PHRASES[idx])
             views.setTextViewText(R.id.tasbih_counter_badge, toArabicDigits(count))
             views.setTextViewText(
                 R.id.tasbih_step_label,
-                "${toArabicDigits(count)} من ٣٣ • ينتقل تلقائياً"
+                if (isCompactWidth)
+                    "${toArabicDigits(count)} / ٣٣ • اليوم: ${toArabicDigits(todayTotal)}"
+                else
+                    "${toArabicDigits(count)} من ٣٣ • ينتقل تلقائياً"
             )
             views.setProgressBar(R.id.tasbih_progress, 33, count.coerceIn(0, 33), false)
             views.setTextViewText(
                 R.id.tasbih_today_total,
                 "اليوم: ${toArabicDigits(todayTotal)}"
             )
+
+            // Responsive adaptation for 3x2 / smaller resized widgets:
+            views.setViewVisibility(R.id.tasbih_bottom_bar, if (isCompactHeight) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.tasbih_today_total, if (isCompactWidth) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.tasbih_reset_btn, if (minWidth in 1..190) View.GONE else View.VISIBLE)
 
             // Tap center area -> Increment Tasbih directly on Home Screen!
             val incIntent = Intent(context, TasbihWidgetProvider::class.java).apply {
