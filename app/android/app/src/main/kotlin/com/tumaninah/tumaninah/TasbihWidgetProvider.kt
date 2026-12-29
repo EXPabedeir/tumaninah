@@ -54,12 +54,19 @@ class TasbihWidgetProvider : AppWidgetProvider() {
                     .apply()
                 updateAllWidgets(context)
             }
+            ACTION_RESET -> {
+                prefs.edit()
+                    .putInt("tasbihCount", 0)
+                    .apply()
+                updateAllWidgets(context)
+            }
         }
     }
 
     companion object {
         const val ACTION_INCREMENT = "com.tumaninah.tumaninah.ACTION_TASBIH_INCREMENT"
         const val ACTION_NEXT_DHIKR = "com.tumaninah.tumaninah.ACTION_TASBIH_NEXT"
+        const val ACTION_RESET = "com.tumaninah.tumaninah.ACTION_TASBIH_RESET"
 
         private val PHRASES = arrayOf(
             "سبحان الله",
@@ -128,6 +135,18 @@ class TasbihWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.tasbih_next_btn, nextPending)
+
+            // Tap "تصفير" -> Reset current counter
+            val resetIntent = Intent(context, TasbihWidgetProvider::class.java).apply {
+                action = ACTION_RESET
+            }
+            val resetPending = PendingIntent.getBroadcast(
+                context,
+                104,
+                resetIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.tasbih_reset_btn, resetPending)
 
             // Tap title -> Open Adhkar tab directly inside the app!
             val openAppIntent = Intent(context, MainActivity::class.java).apply {

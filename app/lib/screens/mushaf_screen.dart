@@ -736,7 +736,29 @@ class _MushafScreenState extends State<MushafScreen> {
                         children: [
                           Align(
                             alignment: AlignmentDirectional.centerStart,
-                            child: _circleBtn(c, Icons.list_rounded, _openSurahPicker, tooltip: ar ? 'فهرس السور' : 'Surahs'),
+                            child: InkWell(
+                              onTap: _openSurahPicker,
+                              borderRadius: BorderRadius.circular(999),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: c.surface.withValues(alpha: 0.96),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: c.borderSubtle),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.format_list_bulleted_rounded, size: 18, color: c.primary),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      ar ? 'الفهرس' : 'Index',
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                           // Always 100% dead-center regardless of asymmetric side buttons!
                           InkWell(

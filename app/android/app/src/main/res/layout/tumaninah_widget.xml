@@ -20,6 +20,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:fontFamily="@font/cairo_bold"
             android:text="طمأنينة"
             android:textColor="#E8CFA0"
             android:textSize="16sp"
@@ -30,6 +31,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_pill_glass"
+            android:fontFamily="@font/cairo_bold"
             android:paddingLeft="10dp"
             android:paddingTop="4dp"
             android:paddingRight="10dp"
@@ -45,8 +47,9 @@
         android:id="@+id/widget_surah"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:ellipsize="end"
+        android:fontFamily="@font/cairo_bold"
         android:maxLines="1"
         android:text="أكمل القراءة: سورة الملك"
         android:textColor="#FFFFFF"
@@ -58,27 +61,30 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
+        android:fontFamily="@font/cairo_regular"
         android:text="انقر لفتح المصحف بالتجويد الملوّن"
         android:textColor="#CDE5D9"
         android:textSize="11sp" />
 
-    <!-- Bottom Adhkar Counter Pill -->
+    <!-- Bottom Adhkar Counter Pill (tapping opens Adhkar tab directly!) -->
     <LinearLayout
+        android:id="@+id/widget_adhkar_pill"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="10dp"
         android:background="@drawable/widget_pill_glass"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingLeft="12dp"
-        android:paddingTop="8dp"
+        android:paddingTop="7dp"
         android:paddingRight="12dp"
-        android:paddingBottom="8dp">
+        android:paddingBottom="7dp">
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:fontFamily="@font/cairo_bold"
             android:text="أذكار اليوم ✨"
             android:textColor="#FAF8F4"
             android:textSize="12sp"
@@ -88,6 +94,7 @@
             android:id="@+id/widget_adhkar_count"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="@font/cairo_bold"
             android:text="٠ / ٣٠٠ ذكر"
             android:textColor="#E8CFA0"
             android:textSize="12sp"

@@ -72,6 +72,19 @@ class TumaninahWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
+            // Tap bottom Adhkar pill -> Open Adhkar tab directly!
+            val adhkarIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("open_tab", 2)
+            }
+            val adhkarPending = PendingIntent.getActivity(
+                context,
+                202,
+                adhkarIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_adhkar_pill, adhkarPending)
+
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
     }

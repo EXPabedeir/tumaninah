@@ -179,6 +179,43 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
+              // Quran Text Verification, Reciters Attribution & Open-Source Rights
+              _card(
+                c,
+                title: ar ? 'المصادر ومراجعة الآيات وحقوق الملكية' : 'Sources, Verification & Attribution',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sourceRow(
+                      c,
+                      icon: Icons.verified_rounded,
+                      title: ar ? 'النص القرآني وأحكام التجويد' : 'Quran Text & Tajweed Rules',
+                      body: ar
+                          ? 'نص القرآن الكريم برواية حفص عن عاصم بالرسم العثماني مأخوذ من مشروع AlQuran Cloud (quran-tajweed) و Tanzil.net ومشروع التجويد المفتوح cpfair/quran-tajweed — مُراجع آلياً باكتمال ١١٤ سورة و ٦٬٢٣٦ آية و ٦٠٤ صفحة.'
+                          : 'Uthmani Hafs Quran text with Tajweed markup sourced from AlQuran Cloud (quran-tajweed), Tanzil.net, and cpfair/quran-tajweed — verified complete across all 114 Surahs, 6,236 Ayahs, and 604 pages.',
+                    ),
+                    const SizedBox(height: 12),
+                    _sourceRow(
+                      c,
+                      icon: Icons.record_voice_over_rounded,
+                      title: ar ? 'تلاوات القراء وحقوق الملكية' : 'Audio Recitations & Rights',
+                      body: ar
+                          ? 'تُبث التلاوات الصوتية آية بآية من المشروع الإسلامي المفتوح EveryAyah.com (الحصري، المنشاوي، عبد الباسط، العفاسي، المعيقلي، الدوسري، الغامدي). جميع حقوق التلاوات محفوظة لأصحابها ومصادرها الأصلية.'
+                          : 'Verse-by-verse audio recitations are streamed from the open EveryAyah.com project (Al-Husary, Al-Minshawi, Abdul Basit, Alafasy, Al-Muaiqly, Al-Dosari, Al-Ghamdi). All rights remain with the original reciters and publishers.',
+                    ),
+                    const SizedBox(height: 12),
+                    _sourceRow(
+                      c,
+                      icon: Icons.code_rounded,
+                      title: ar ? 'الخطوط والترخيص المفتوح' : 'Fonts & Open-Source License',
+                      body: ar
+                          ? 'خطوط Amiri و Cairo مرخّصة بـ SIL Open Font License. تطبيق «طمأنينة» مشروع مفتوح المصدر بالكامل تحت رخصة MIT (github.com/EXPabedeir/tumaninah).'
+                          : 'Amiri and Cairo fonts are licensed under SIL OFL. Tuma’ninah is 100% open-source under the MIT License (github.com/EXPabedeir/tumaninah).',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
               InkWell(
                 onTap: () async {
                   TumaToast.show(context, ar ? 'جاري التحقق من وجود تحديث...' : 'Checking for updates...', icon: Icons.sync_rounded);
@@ -221,6 +258,32 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _sourceRow(TumaColors c, {required IconData icon, required String title, required String body}) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: c.surfaceEmerald, borderRadius: BorderRadius.circular(10)),
+          child: Icon(icon, size: 18, color: c.primary),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
+              const SizedBox(height: 2),
+              Text(body, style: TextStyle(fontSize: 11.5, color: c.textSecondary, height: 1.5)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
