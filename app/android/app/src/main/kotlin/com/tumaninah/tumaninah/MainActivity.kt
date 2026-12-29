@@ -148,6 +148,10 @@ class MainActivity : FlutterActivity() {
                             result.success("1.0.0")
                         }
                     }
+                    "getDeviceAbi" -> {
+                        val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "universal"
+                        result.success(abi)
+                    }
                     "getUpdateCacheDir" -> {
                         result.success(cacheDir.absolutePath)
                     }

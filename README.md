@@ -81,8 +81,12 @@
 جميع الإصدارات الجاهزة (Android + iOS) تُبنى وتُنشر تلقائياً عبر GitHub Actions في صفحة **[GitHub Releases](https://github.com/EXPabedeir/tumaninah/releases/latest)**:
 
 ### 🤖 أندرويد (Android — مع التحديث التلقائي الصامت)
-1. حمّل ملف **`tumaninah-v*-android-universal.apk`** من [آخر إصدار](https://github.com/EXPabedeir/tumaninah/releases/latest) وثبّته على هاتفك (أو المحاكي — يدعم `arm64` و `armeabi-v7a` و `x86_64`).
-2. **التحديث التلقائي الداخلي:** بعد التثبيت، يفحص التطبيق GitHub Releases دورياً ويحمّل أي إصدار جديد **بصمت في الخلفية**، ثم يعرض لك زر **«تثبيت التحديث فوراً ⚡»** بدون فتح متصفح وبدون إعادة تثبيت من الصفر.
+اختر النسخة الأنسب لجهازك من [آخر إصدار](https://github.com/EXPabedeir/tumaninah/releases/latest):
+- **`tumaninah-v*-android-arm64.apk`** *(الأخف ~19 MB — للهواتف الحديثة)*
+- **`tumaninah-v*-android-armeabi-v7a.apk`** *(الأخف ~18 MB — للهواتف الأقدم 32-bit)*
+- **`tumaninah-v*-android-universal.apk`** *(شاملة لكل الهواتف والمحاكيات `x86_64`)*
+
+**التحديث التلقائي الداخلي:** بعد التثبيت، يتعرّف التطبيق تلقائياً على معالج هاتفك ويحمّل **أصغر نسخة متوافقة بصمت في الخلفية**، ثم يعرض لك زر **«تثبيت التحديث فوراً ⚡»** بدون فتح متصفح.
 
 ### 🍎 آيفون وآيباد (iOS — مجاناً عبر Sideloadly أو AltStore)
 1. حمّل ملف **`tumaninah-v*-ios-unsigned.ipa`** من [آخر إصدار](https://github.com/EXPabedeir/tumaninah/releases/latest).

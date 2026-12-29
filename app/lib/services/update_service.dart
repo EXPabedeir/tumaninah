@@ -47,6 +47,16 @@ class UpdateService {
     }
   }
 
+  static Future<String> getDeviceAbi() async {
+    if (!isSupportedPlatform) return 'universal';
+    try {
+      final abi = await _channel.invokeMethod<String>('getDeviceAbi');
+      return (abi ?? 'universal').toLowerCase();
+    } catch (_) {
+      return 'universal';
+    }
+  }
+
   /// Returns true if enough time has elapsed since the last periodic check (4 hours).
   static Future<bool> shouldRunPeriodicCheck() async {
     if (!isSupportedPlatform) return false;
@@ -77,15 +87,29 @@ class UpdateService {
       if (latest.isEmpty || !_isNewerVersion(latest, current)) return null;
 
       final assets = (data['assets'] as List<dynamic>?) ?? [];
+      final abi = await getDeviceAbi();
+      final preferredToken = abi.contains('arm64')
+          ? 'arm64'
+          : abi.contains('armeabi')
+              ? 'armeabi-v7a'
+              : 'universal';
+
       Map<String, dynamic>? apkAsset;
+      Map<String, dynamic>? universalFallback;
+      Map<String, dynamic>? anyApkFallback;
+
       for (final a in assets) {
         final m = a as Map<String, dynamic>;
         final name = (m['name'] as String?)?.toLowerCase() ?? '';
-        if (name.endsWith('.apk')) {
+        if (!name.endsWith('.apk')) continue;
+        anyApkFallback ??= m;
+        if (name.contains('universal')) universalFallback ??= m;
+        if (name.contains(preferredToken)) {
           apkAsset = m;
           break;
         }
       }
+      apkAsset ??= universalFallback ?? anyApkFallback;
       if (apkAsset == null) return null;
 
       return AppUpdateInfo(
