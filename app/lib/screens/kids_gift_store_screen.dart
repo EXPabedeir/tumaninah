@@ -16,17 +16,25 @@ class KidsGiftStoreScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(ar ? 'متجر هدايا البطل 🎁' : 'Kids Gift Store 🎁', style: const TextStyle(fontWeight: FontWeight.bold)),
+        titleSpacing: 0,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            ar ? 'متجر هدايا البطل 🎁' : 'Kids Gift Store 🎁',
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+          ),
+        ),
         actions: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsetsDirectional.only(end: 12, start: 6),
             child: Center(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(color: c.surfaceGold, borderRadius: BorderRadius.circular(999)),
                 child: Text(
                   ar ? '⭐ ${TajweedParser.toArabicDigits(state.kidsPoints)} نقطة' : '⭐ ${state.kidsPoints} pts',
-                  style: TextStyle(fontWeight: FontWeight.bold, color: c.accentGold),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.accentGold),
                 ),
               ),
             ),
