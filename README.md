@@ -84,7 +84,7 @@ quraan/
 ### خطوات التشغيل
 ```bash
 # 1. استنساخ المستودع
-git clone https://github.com/<your-username>/tumaninah.git
+git clone https://github.com/EXPabedeir/tumaninah.git
 cd tumaninah/app
 
 # 2. تثبيت الحزم
