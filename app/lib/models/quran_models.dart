@@ -53,6 +53,8 @@ class ReciterModel {
   final String id;
   final String nameAr;
   final String nameEn;
+  final String styleAr;
+  final String styleEn;
   final String folder; // EveryAyah.com directory
   final bool isKidsFriendly;
 
@@ -60,6 +62,8 @@ class ReciterModel {
     required this.id,
     required this.nameAr,
     required this.nameEn,
+    required this.styleAr,
+    required this.styleEn,
     required this.folder,
     this.isKidsFriendly = false,
   });
@@ -70,23 +74,69 @@ class ReciterModel {
   static const List<ReciterModel> all = [
     ReciterModel(
       id: 'husary_muallim',
-      nameAr: 'الشيخ محمود خليل الحصري (المعلّم)',
-      nameEn: 'Sheikh Al-Husary (Muallim)',
+      nameAr: 'محمود خليل الحصري',
+      nameEn: 'Mahmoud Khalil Al-Husary',
+      styleAr: 'المصحف المعلّم',
+      styleEn: 'Muallim (Teaching)',
       folder: 'Husary_Muallim_128kbps',
       isKidsFriendly: true,
     ),
     ReciterModel(
+      id: 'husary_murattal',
+      nameAr: 'محمود خليل الحصري',
+      nameEn: 'Mahmoud Khalil Al-Husary',
+      styleAr: 'مرتّل',
+      styleEn: 'Murattal',
+      folder: 'Husary_128kbps',
+    ),
+    ReciterModel(
       id: 'minshawi_murattal',
-      nameAr: 'الشيخ محمد صديق المنشاوي (مرتّل)',
-      nameEn: 'Sheikh Al-Minshawi (Murattal)',
+      nameAr: 'محمد صديق المنشاوي',
+      nameEn: 'Muhammad Siddiq Al-Minshawi',
+      styleAr: 'مرتّل هادئ',
+      styleEn: 'Murattal',
       folder: 'Minshawy_Murattal_128kbps',
       isKidsFriendly: true,
     ),
     ReciterModel(
+      id: 'abdul_basit',
+      nameAr: 'عبد الباسط عبد الصمد',
+      nameEn: 'Abdul Basit Abdus Samad',
+      styleAr: 'مرتّل',
+      styleEn: 'Murattal',
+      folder: 'Abdul_Basit_Murattal_192kbps',
+    ),
+    ReciterModel(
       id: 'alafasy',
-      nameAr: 'الشيخ مشاري راشد العفاسي',
-      nameEn: 'Sheikh Mishary Alafasy',
+      nameAr: 'مشاري راشد العفاسي',
+      nameEn: 'Mishary Rashid Alafasy',
+      styleAr: 'مرتّل',
+      styleEn: 'Murattal',
       folder: 'Alafasy_128kbps',
+    ),
+    ReciterModel(
+      id: 'maher_almuaiqly',
+      nameAr: 'ماهر المعيقلي',
+      nameEn: 'Maher Al-Muaiqly',
+      styleAr: 'مرتّل',
+      styleEn: 'Murattal',
+      folder: 'MaherAlMuaiqly128kbps',
+    ),
+    ReciterModel(
+      id: 'yasser_dossary',
+      nameAr: 'ياسر الدوسري',
+      nameEn: 'Yasser Al-Dosari',
+      styleAr: 'مرتّل خاشع',
+      styleEn: 'Murattal',
+      folder: 'Yasser_Ad-Dussary_128kbps',
+    ),
+    ReciterModel(
+      id: 'saad_ghamdi',
+      nameAr: 'سعد الغامدي',
+      nameEn: 'Saad Al-Ghamdi',
+      styleAr: 'مرتّل',
+      styleEn: 'Murattal',
+      folder: 'Ghamadi_40kbps',
     ),
   ];
 

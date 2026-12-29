@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../models/quran_models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/reciter_picker_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
   final AppState state;
@@ -75,20 +75,7 @@ class SettingsScreen extends StatelessWidget {
                 title: ar ? 'المصحف والشيخ المفضّل' : 'Mushaf & Preferred Reciter',
                 child: Column(
                   children: [
-                    DropdownButtonFormField<String>(
-                      initialValue: state.reciterId,
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: c.canvas,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      items: ReciterModel.all
-                          .map((r) => DropdownMenuItem(value: r.id, child: Text(ar ? r.nameAr : r.nameEn, style: const TextStyle(fontSize: 13))))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) state.setReciter(v);
-                      },
-                    ),
+                    ReciterSelectorTile(state: state),
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,

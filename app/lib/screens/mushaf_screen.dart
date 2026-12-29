@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../services/quran_repository.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../utils/tajweed_parser.dart';
+import '../widgets/reciter_picker_sheet.dart';
 import '../widgets/tuma_motion.dart';
 import '../widgets/tuma_toast.dart';
 
@@ -30,6 +32,7 @@ class _MushafScreenState extends State<MushafScreen> {
   int _currentRepeatStep = 1;
   bool _repeatModeEnabled = true;
   bool _showChrome = true;
+  bool _dockCollapsed = false; // iOS 27 Liquid Glass collapsible floating dock!
   Timer? _repeatTimer;
 
   @override
@@ -146,145 +149,281 @@ class _MushafScreenState extends State<MushafScreen> {
     final ar = widget.state.isAr;
     final surahs = QuranRepository.instance.surahs;
     String query = '';
+    int tab = 0; // 0 = Surahs, 1 = 30 Juz Grid, 2 = Bookmarks
+    final pageJumpCtrl = TextEditingController();
+
+    // Exact standard Madinah Mushaf start page for each Juz (1..30)
+    const juzStartPages = [
+      1, 22, 42, 62, 82, 102, 121, 142, 162, 182,
+      201, 222, 242, 262, 282, 302, 322, 342, 362, 382,
+      402, 422, 442, 462, 482, 502, 522, 542, 562, 582,
+    ];
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           final filtered = surahs.where((s) {
             if (query.isEmpty) return true;
-            return s.nameAr.contains(query) ||
+            final cleanAr = TajweedParser.cleanArabicTitle(s.nameAr);
+            return cleanAr.contains(query) ||
+                s.nameAr.contains(query) ||
                 s.nameEn.toLowerCase().contains(query.toLowerCase()) ||
                 s.number.toString() == query;
           }).toList();
 
           return DraggableScrollableSheet(
             expand: false,
-            initialChildSize: 0.78,
-            maxChildSize: 0.92,
+            initialChildSize: 0.80,
+            maxChildSize: 0.94,
             builder: (_, scrollCtrl) => Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(width: 44, height: 5, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99))),
+                  Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99)))),
                   const SizedBox(height: 14),
-                  Text(ar ? 'فهرس السور والصفحات' : 'Surah & Page Index', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                  const SizedBox(height: 12),
-                  TextField(
-                    onChanged: (v) => setSheetState(() => query = v.trim()),
-                    decoration: InputDecoration(
-                      hintText: ar ? 'ابحث باسم السورة أو رقمها...' : 'Search surah name or number...',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      filled: true,
-                      fillColor: c.canvas,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.borderSubtle)),
-                    ),
+                  Text(
+                    ar ? 'فهرس المصحف والتنقل السريع' : 'Mushaf Index & Quick Jump',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary),
                   ),
                   const SizedBox(height: 12),
-                  if (widget.state.bookmarkedPages.isNotEmpty) ...[
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: widget.state.bookmarkedPages
-                            .map((pg) => ActionChip(
-                                  avatar: Icon(Icons.bookmark_rounded, size: 15, color: c.accentGold),
-                                  label: Text(ar ? 'ص ${TajweedParser.toArabicDigits(pg)}' : 'p. $pg', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                  onPressed: () {
-                                    Navigator.pop(ctx);
-                                    _jumpToPage(pg);
-                                  },
-                                ))
-                            .toList(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  Expanded(
-                    child: ListView.separated(
-                      controller: scrollCtrl,
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final s = filtered[i];
-                        return InkWell(
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            _jumpToPage(s.startPage);
+
+                  // Direct Page Number Jump (far better UX than a 1..604 slider!)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: pageJumpCtrl,
+                          keyboardType: TextInputType.number,
+                          onSubmitted: (v) {
+                            final p = int.tryParse(v.trim());
+                            if (p != null && p >= 1 && p <= 604) {
+                              Navigator.pop(ctx);
+                              _jumpToPage(p);
+                            }
                           },
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            decoration: BoxDecoration(
-                              color: c.canvas,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: c.borderSubtle),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 34,
-                                  height: 34,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(color: c.surfaceEmerald, borderRadius: BorderRadius.circular(10)),
-                                  child: Text(
-                                    ar ? TajweedParser.toArabicDigits(s.number) : '${s.number}',
-                                    style: TextStyle(fontWeight: FontWeight.bold, color: c.primary, fontSize: 12),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                if (widget.state.bookmarkedPages.isNotEmpty) ...[
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: widget.state.bookmarkedPages
-                            .map((pg) => ActionChip(
-                                  avatar: Icon(Icons.bookmark_rounded, size: 15, color: c.accentGold),
-                                  label: Text(ar ? 'ص ${TajweedParser.toArabicDigits(pg)}' : 'p. $pg', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                  onPressed: () {
-                                    Navigator.pop(ctx);
-                                    _jumpToPage(pg);
-                                  },
-                                ))
-                            .toList(),
+                          decoration: InputDecoration(
+                            hintText: ar ? 'اذهب إلى صفحة (١ – ٦٠٤)...' : 'Jump to page (1 – 604)...',
+                            prefixIcon: Icon(Icons.menu_book_rounded, size: 19, color: c.accentGold),
+                            filled: true,
+                            fillColor: c.canvas,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.borderSubtle)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.borderSubtle)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: c.primary,
+                          foregroundColor: c.textOnPrimary,
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: () {
+                          final p = int.tryParse(pageJumpCtrl.text.trim());
+                          if (p != null && p >= 1 && p <= 604) {
+                            Navigator.pop(ctx);
+                            _jumpToPage(p);
+                          }
+                        },
+                        child: Text(ar ? 'انتقال' : 'Go', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 3 Clean Segmented Tabs: Surahs | 30 Juz | Bookmarks
+                  SegmentedButton<int>(
+                    segments: [
+                      ButtonSegment(value: 0, label: Text(ar ? 'السور' : 'Surahs')),
+                      ButtonSegment(value: 1, label: Text(ar ? 'الأجزاء ٣٠' : '30 Juz')),
+                      ButtonSegment(value: 2, label: Text(ar ? 'العلامات' : 'Saved')),
+                    ],
+                    selected: {tab},
+                    onSelectionChanged: (s) => setSheetState(() => tab = s.first),
+                  ),
+                  const SizedBox(height: 12),
+
+                  if (tab == 0) ...[
+                    TextField(
+                      onChanged: (v) => setSheetState(() => query = v.trim()),
+                      decoration: InputDecoration(
+                        hintText: ar ? 'ابحث باسم السورة أو رقمها...' : 'Search surah name or number...',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        filled: true,
+                        fillColor: c.canvas,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.borderSubtle)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.borderSubtle)),
                       ),
                     ),
                     const SizedBox(height: 10),
-                  ],
-                  Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        ar ? TajweedParser.cleanArabicTitle(s.nameAr) : '${s.nameEn} (${TajweedParser.cleanArabicTitle(s.nameAr)})',
-                                        style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary),
-                                      ),
-                                      Text(
-                                        ar
-                                            ? '${s.revelationType == 'Meccan' ? 'مكية' : 'مدنية'} • ${TajweedParser.toArabicDigits(s.ayahs.length)} آية'
-                                            : '${s.revelationType} • ${s.ayahs.length} Ayahs',
-                                        style: TextStyle(fontSize: 11.5, color: c.textSecondary),
-                                      ),
-                                    ],
+                    Expanded(
+                      child: ListView.separated(
+                        controller: scrollCtrl,
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (_, i) {
+                          final s = filtered[i];
+                          return InkWell(
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              _jumpToPage(s.startPage);
+                            },
+                            borderRadius: BorderRadius.circular(16),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: c.canvas,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: c.borderSubtle),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 36,
+                                    height: 36,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(color: c.surfaceEmerald, borderRadius: BorderRadius.circular(11)),
+                                    child: Text(
+                                      ar ? TajweedParser.toArabicDigits(s.number) : '${s.number}',
+                                      style: TextStyle(fontWeight: FontWeight.bold, color: c.primary, fontSize: 13),
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  ar ? 'ص ${TajweedParser.toArabicDigits(s.startPage)}' : 'p. ${s.startPage}',
-                                  style: TextStyle(fontWeight: FontWeight.bold, color: c.accentGold, fontSize: 12),
-                                ),
-                              ],
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          ar ? TajweedParser.cleanArabicTitle(s.nameAr) : '${s.nameEn} (${TajweedParser.cleanArabicTitle(s.nameAr)})',
+                                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                        ),
+                                        Text(
+                                          ar
+                                              ? '${s.revelationType == 'Meccan' ? 'مكية' : 'مدنية'} • ${TajweedParser.toArabicDigits(s.ayahs.length)} آية'
+                                              : '${s.revelationType} • ${s.ayahs.length} Ayahs',
+                                          style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(color: c.surfaceGold, borderRadius: BorderRadius.circular(999)),
+                                    child: Text(
+                                      ar ? 'ص ${TajweedParser.toArabicDigits(s.startPage)}' : 'p. ${s.startPage}',
+                                      style: TextStyle(fontWeight: FontWeight.bold, color: c.accentGold, fontSize: 12),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
-                  ),
+                  ] else if (tab == 1) ...[
+                    // 30 Juz Grid — 1-tap jump to any Juz!
+                    Expanded(
+                      child: GridView.builder(
+                        controller: scrollCtrl,
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          mainAxisSpacing: 10,
+                          crossAxisSpacing: 10,
+                          childAspectRatio: 1.55,
+                        ),
+                        itemCount: 30,
+                        itemBuilder: (_, idx) {
+                          final juzNum = idx + 1;
+                          final startPg = juzStartPages[idx];
+                          return InkWell(
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              _jumpToPage(startPg);
+                            },
+                            borderRadius: BorderRadius.circular(16),
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: c.canvas,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: c.borderSubtle),
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    ar ? 'الجزء ${TajweedParser.toArabicDigits(juzNum)}' : 'Juz $juzNum',
+                                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.primary),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    ar ? 'ص ${TajweedParser.toArabicDigits(startPg)}' : 'p. $startPg',
+                                    style: TextStyle(fontSize: 11, color: c.accentGold, fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ] else ...[
+                    // Saved Bookmarks Tab
+                    Expanded(
+                      child: widget.state.bookmarkedPages.isEmpty
+                          ? Center(child: Text(ar ? 'لا توجد علامات محفوظة بعد' : 'No bookmarks saved yet', style: TextStyle(color: c.textSecondary)))
+                          : ListView.separated(
+                              controller: scrollCtrl,
+                              itemCount: widget.state.bookmarkedPages.length,
+                              separatorBuilder: (_, _) => const SizedBox(height: 8),
+                              itemBuilder: (_, i) {
+                                final pg = widget.state.bookmarkedPages[i];
+                                final ayahs = QuranRepository.instance.ayahsForPage(pg);
+                                final sTitle = ayahs.isNotEmpty
+                                    ? (ar ? TajweedParser.cleanArabicTitle(ayahs.first.surahNameAr) : ayahs.first.surahNameEn)
+                                    : '';
+                                return InkWell(
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    _jumpToPage(pg);
+                                  },
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                    decoration: BoxDecoration(
+                                      color: c.surfaceGold,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(color: c.accentGold.withValues(alpha: 0.45)),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.bookmark_rounded, color: c.accentGold),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            ar ? '$sTitle — صفحة ${TajweedParser.toArabicDigits(pg)}' : '$sTitle — Page $pg',
+                                            style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary),
+                                          ),
+                                        ),
+                                        Icon(Icons.arrow_forward_ios_rounded, size: 14, color: c.textSecondary),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -300,127 +439,107 @@ class _MushafScreenState extends State<MushafScreen> {
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => AnimatedBuilder(
         animation: widget.state,
         builder: (_, _) => Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
           child: SingleChildScrollView(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99)))),
                 const SizedBox(height: 14),
-                Text(ar ? 'إعدادات القراءة والتجويد الفورية' : 'Quick Reading & Tajweed Controls', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                Text(ar ? 'إعدادات القراءة والتجويد' : 'Reading & Tajweed Controls', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary)),
                 const SizedBox(height: 16),
-                // Font Size Slider
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(ar ? 'حجم خط المصحف' : 'Mushaf Font Size', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
-                    Text('${widget.state.fontSize.round()}px', style: TextStyle(fontWeight: FontWeight.bold, color: c.primary)),
-                  ],
-                ),
-                Slider(
-                  value: widget.state.fontSize,
-                  min: 18,
-                  max: 40,
-                  divisions: 11,
-                  activeColor: c.primary,
-                  onChanged: (v) => widget.state.setFontSize(v),
-                ),
+
+                // Clean Font Size Presets (صغير • متوسط • كبير • ضخم) + Live Preview!
+                Text(ar ? 'حجم خط المصحف' : 'Mushaf Font Size', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textSecondary)),
                 const SizedBox(height: 8),
-                // View Mode Toggle
                 Row(
                   children: [
-                    if (widget.state.bookmarkedPages.isNotEmpty) ...[
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: widget.state.bookmarkedPages
-                            .map((pg) => ActionChip(
-                                  avatar: Icon(Icons.bookmark_rounded, size: 15, color: c.accentGold),
-                                  label: Text(ar ? 'ص ${TajweedParser.toArabicDigits(pg)}' : 'p. $pg', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                  onPressed: () {
-                                    Navigator.pop(ctx);
-                                    _jumpToPage(pg);
-                                  },
-                                ))
-                            .toList(),
+                    (ar ? 'صغير' : 'Small', 20.0),
+                    (ar ? 'متوسط' : 'Medium', 24.0),
+                    (ar ? 'كبير' : 'Large', 28.0),
+                    (ar ? 'ضخم' : 'XL', 34.0),
+                  ].map((preset) {
+                    final sel = (widget.state.fontSize - preset.$2).abs() <= 2.0;
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: InkWell(
+                          onTap: () => widget.state.setFontSize(preset.$2),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            decoration: BoxDecoration(
+                              color: sel ? c.primary : c.canvas,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: sel ? c.primary : c.borderSubtle),
+                            ),
+                            child: Text(
+                              preset.$1,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: sel ? c.textOnPrimary : c.textPrimary),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  Expanded(
-                      child: ChoiceChip(
-                        label: Center(child: Text(ar ? 'آية بآية (للترديد)' : 'Verse by Verse')),
-                        selected: widget.state.mushafViewMode == MushafViewMode.verseByVerse,
-                        onSelected: (_) => widget.state.setMushafViewMode(MushafViewMode.verseByVerse),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    if (widget.state.bookmarkedPages.isNotEmpty) ...[
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: widget.state.bookmarkedPages
-                            .map((pg) => ActionChip(
-                                  avatar: Icon(Icons.bookmark_rounded, size: 15, color: c.accentGold),
-                                  label: Text(ar ? 'ص ${TajweedParser.toArabicDigits(pg)}' : 'p. $pg', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                  onPressed: () {
-                                    Navigator.pop(ctx);
-                                    _jumpToPage(pg);
-                                  },
-                                ))
-                            .toList(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  Expanded(
-                      child: ChoiceChip(
-                        label: Center(child: Text(ar ? 'صفحة كاملة' : 'Full Page')),
-                        selected: widget.state.mushafViewMode == MushafViewMode.fullPage,
-                        onSelected: (_) => widget.state.setMushafViewMode(MushafViewMode.fullPage),
-                      ),
-                    ),
-                  ],
+                    );
+                  }).toList(),
                 ),
-                const SizedBox(height: 12),
-                // Tajweed Toggle + Color Legend
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(ar ? 'تلوين أحكام التجويد' : 'Color-Coded Tajweed', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(ar ? 'إدغام • إخفاء • إقلاب • قلقلة • مدّ' : 'Idgham • Ikhfa • Iqlab • Qalqalah • Madd', style: TextStyle(fontSize: 12, color: c.textSecondary)),
-                  value: widget.state.tajweedEnabled,
-                  activeThumbColor: c.primary,
-                  onChanged: (v) => widget.state.setTajweedEnabled(v),
-                ),
-                _tajweedLegendRow(c, ar),
-                const SizedBox(height: 14),
-                // Reciter & Repeat Count
-                Text(ar ? 'الشيخ والتكرار للترديد' : 'Reciter & Repeat Count', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: widget.state.reciterId,
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: c.canvas,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                const SizedBox(height: 10),
+                // Live Font Preview Strip
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                  decoration: BoxDecoration(color: c.canvas, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.borderSubtle)),
+                  child: Text(
+                    'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontFamily: 'Amiri', fontSize: widget.state.fontSize.clamp(18, 34), color: c.primary, fontWeight: FontWeight.bold),
                   ),
-                  items: ReciterModel.all
-                      .map((r) => DropdownMenuItem(value: r.id, child: Text(ar ? r.nameAr : r.nameEn, style: const TextStyle(fontSize: 13))))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) widget.state.setReciter(v);
-                  },
                 ),
+                const SizedBox(height: 16),
+
+                // View Mode Toggle
+                Text(ar ? 'طريقة عرض المصحف' : 'Mushaf Display Mode', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textSecondary)),
+                const SizedBox(height: 8),
+                SegmentedButton<MushafViewMode>(
+                  segments: [
+                    ButtonSegment(value: MushafViewMode.fullPage, label: Text(ar ? 'صفحة كاملة' : 'Full Page')),
+                    ButtonSegment(value: MushafViewMode.verseByVerse, label: Text(ar ? 'آية بآية (للترديد)' : 'Verse by Verse')),
+                  ],
+                  selected: {widget.state.mushafViewMode},
+                  onSelectionChanged: (s) => widget.state.setMushafViewMode(s.first),
+                ),
+                const SizedBox(height: 14),
+
+                // Tajweed Toggle + Color Legend
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(color: c.canvas, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.borderSubtle)),
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(ar ? 'تلوين أحكام التجويد' : 'Color-Coded Tajweed', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        value: widget.state.tajweedEnabled,
+                        activeThumbColor: c.primary,
+                        onChanged: (v) => widget.state.setTajweedEnabled(v),
+                      ),
+                      _tajweedLegendRow(c, ar),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Modern Rounded Reciter Selector (8 Reciters!) + Repeat Count
+                Text(ar ? 'القارئ والتكرار للترديد' : 'Reciter & Repeat Count', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textSecondary)),
+                const SizedBox(height: 8),
+                ReciterSelectorTile(state: widget.state),
                 const SizedBox(height: 10),
                 Row(
                   children: [1, 3, 5].map((cnt) {
@@ -428,30 +547,26 @@ class _MushafScreenState extends State<MushafScreen> {
                     return Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: ChoiceChip(
-                          label: Center(child: Text(ar ? 'تكرار ${TajweedParser.toArabicDigits(cnt)}×' : 'Repeat $cnt×')),
-                          selected: sel,
-                          onSelected: (_) => widget.state.setRepeatCount(cnt),
+                        child: InkWell(
+                          onTap: () => widget.state.setRepeatCount(cnt),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            decoration: BoxDecoration(
+                              color: sel ? c.surfaceGold : c.canvas,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: sel ? c.accentGold : c.borderSubtle, width: sel ? 1.6 : 1),
+                            ),
+                            child: Text(
+                              ar ? 'تكرار ${TajweedParser.toArabicDigits(cnt)}×' : 'Repeat $cnt×',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: sel ? c.primary : c.textSecondary),
+                            ),
+                          ),
                         ),
                       ),
                     );
                   }).toList(),
-                ),
-                const SizedBox(height: 10),
-                // Quick Page Scrubber 1..604
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(ar ? 'انتقال سريع للصفحة' : 'Quick Page Jump', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
-                    Text(ar ? 'ص ${TajweedParser.toArabicDigits(_currentPage)} / ٦٠٤' : 'Page $_currentPage / 604', style: TextStyle(color: c.accentGold, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                Slider(
-                  value: _currentPage.toDouble(),
-                  min: 1,
-                  max: 604,
-                  activeColor: c.accentGold,
-                  onChanged: (v) => _jumpToPage(v.round()),
                 ),
               ],
             ),
@@ -652,7 +767,7 @@ class _MushafScreenState extends State<MushafScreen> {
                 ),
               ),
 
-            // Floating Minimal Circular Bottom Dock (Smooth Fade)
+            // iOS 27 "Liquid Glass" Collapsible Floating Bottom Dock!
             Positioned(
               bottom: 14,
               left: 16,
@@ -662,78 +777,150 @@ class _MushafScreenState extends State<MushafScreen> {
                 child: AnimatedOpacity(
                   opacity: _showChrome ? 1.0 : 0.0,
                   duration: const Duration(milliseconds: 220),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _circleBtn(
-                        c,
-                        Icons.auto_awesome_rounded,
-                        () => widget.state.setTajweedEnabled(!widget.state.tajweedEnabled),
-                        bg: widget.state.tajweedEnabled ? c.surfaceGold : c.surface,
-                        iconColor: widget.state.tajweedEnabled ? c.accentGold : c.textSecondary,
-                        size: 44,
-                      ),
-                      const SizedBox(width: 10),
-                      _circleBtn(
-                        c,
-                        Icons.repeat_rounded,
-                        () => setState(() => _repeatModeEnabled = !_repeatModeEnabled),
-                        bg: _repeatModeEnabled ? c.surfaceEmerald : c.surface,
-                        iconColor: _repeatModeEnabled ? c.primary : c.textSecondary,
-                        size: 44,
-                      ),
-                      const SizedBox(width: 12),
-                      // Primary Play / Stop Button with Breathing Aura
-                      TumaBreathingRing(
-                        active: _isPlaying,
-                        glowColor: _isRepeatPause ? c.accentGold : c.primary,
-                        padding: 4,
-                        child: TumaPressable(
-                          onTap: () {
-                            if (_isPlaying) {
-                              _stopAudio();
-                            } else if (pageAyahs.isNotEmpty) {
-                              _playAyah(pageAyahs.first);
-                            }
-                          },
-                          child: Container(
-                            width: 56,
-                            height: 56,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: _isPlaying ? c.danger : c.primary,
-                              shape: BoxShape.circle,
+                  child: Align(
+                    alignment: _dockCollapsed ? AlignmentDirectional.bottomEnd : Alignment.bottomCenter,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 280),
+                      switchInCurve: Curves.easeOutBack,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: _dockCollapsed
+                          ? ClipOval(
+                              key: const ValueKey('glass_orb'),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                                child: TumaPressable(
+                                  onTap: () => setState(() => _dockCollapsed = false),
+                                  child: Container(
+                                    width: 54,
+                                    height: 54,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: c.surface.withValues(alpha: 0.72),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: c.accentGold.withValues(alpha: 0.55), width: 1.5),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.14),
+                                          blurRadius: 20,
+                                          offset: const Offset(0, 6),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Icon(
+                                      _isPlaying ? Icons.graphic_eq_rounded : Icons.tune_rounded,
+                                      color: c.primary,
+                                      size: 24,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            )
+                          : ClipRRect(
+                              key: const ValueKey('glass_pill'),
+                              borderRadius: BorderRadius.circular(999),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: c.surface.withValues(alpha: 0.76),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: c.accentGold.withValues(alpha: 0.35), width: 1.2),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.12),
+                                        blurRadius: 24,
+                                        offset: const Offset(0, 8),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _circleBtn(
+                                        c,
+                                        Icons.auto_awesome_rounded,
+                                        () => widget.state.setTajweedEnabled(!widget.state.tajweedEnabled),
+                                        bg: widget.state.tajweedEnabled ? c.surfaceGold : Colors.transparent,
+                                        iconColor: widget.state.tajweedEnabled ? c.accentGold : c.textSecondary,
+                                        size: 40,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      _circleBtn(
+                                        c,
+                                        Icons.repeat_rounded,
+                                        () => setState(() => _repeatModeEnabled = !_repeatModeEnabled),
+                                        bg: _repeatModeEnabled ? c.surfaceEmerald : Colors.transparent,
+                                        iconColor: _repeatModeEnabled ? c.primary : c.textSecondary,
+                                        size: 40,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      // Primary Play / Stop Button with Breathing Aura
+                                      TumaBreathingRing(
+                                        active: _isPlaying,
+                                        glowColor: _isRepeatPause ? c.accentGold : c.primary,
+                                        padding: 3,
+                                        child: TumaPressable(
+                                          onTap: () {
+                                            if (_isPlaying) {
+                                              _stopAudio();
+                                            } else if (pageAyahs.isNotEmpty) {
+                                              _playAyah(pageAyahs.first);
+                                            }
+                                          },
+                                          child: Container(
+                                            width: 48,
+                                            height: 48,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: _isPlaying ? c.danger : c.primary,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Icon(_isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded, color: c.textOnPrimary, size: 24),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      // Quick Font Increase A+
+                                      TumaPressable(
+                                        onTap: () => widget.state.setFontSize(widget.state.fontSize >= 34 ? 20 : widget.state.fontSize + 4),
+                                        child: Container(
+                                          width: 40,
+                                          height: 40,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: c.surfaceSubtle.withValues(alpha: 0.7),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Text('أ+', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c.primary)),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      _circleBtn(
+                                        c,
+                                        widget.state.mushafViewMode == MushafViewMode.fullPage ? Icons.view_agenda_outlined : Icons.menu_book_rounded,
+                                        () => widget.state.setMushafViewMode(
+                                          widget.state.mushafViewMode == MushafViewMode.fullPage ? MushafViewMode.verseByVerse : MushafViewMode.fullPage,
+                                        ),
+                                        bg: Colors.transparent,
+                                        size: 40,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      // Collapse Glass Pill -> Single Floating Glass Orb!
+                                      _circleBtn(
+                                        c,
+                                        Icons.keyboard_arrow_down_rounded,
+                                        () => setState(() => _dockCollapsed = true),
+                                        bg: c.surfaceSubtle.withValues(alpha: 0.6),
+                                        iconColor: c.textSecondary,
+                                        size: 36,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                            child: Icon(_isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded, color: c.textOnPrimary, size: 28),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      // Font Quick Increase A+
-                      TumaPressable(
-                        onTap: () => widget.state.setFontSize(widget.state.fontSize >= 36 ? 20 : widget.state.fontSize + 4),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: c.surface,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: c.borderSubtle),
-                          ),
-                          child: Text('أ+', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: c.primary)),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      _circleBtn(
-                        c,
-                        widget.state.mushafViewMode == MushafViewMode.fullPage ? Icons.view_agenda_outlined : Icons.menu_book_rounded,
-                        () => widget.state.setMushafViewMode(
-                          widget.state.mushafViewMode == MushafViewMode.fullPage ? MushafViewMode.verseByVerse : MushafViewMode.fullPage,
-                        ),
-                        size: 44,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/adhkar_models.dart';
+import '../services/widget_sync_service.dart';
 
 enum PersonaMode { kids, youth, seniors }
 enum MushafViewMode { verseByVerse, fullPage }
@@ -122,6 +123,15 @@ class AppState extends ChangeNotifier {
     requestedGifts = _prefs.getStringList('requestedGifts') ?? [];
     _initialized = true;
     notifyListeners();
+    _syncNativeWidget();
+  }
+
+  void _syncNativeWidget() {
+    WidgetSyncService.sync(
+      lastPage: lastPage,
+      todayAdhkar: totalAdhkarToday,
+      dailyGoal: dailyAdhkarGoal,
+    );
   }
 
   String _todayDateKey() {
@@ -212,6 +222,7 @@ class AppState extends ChangeNotifier {
     lastPage = page.clamp(1, 604);
     _prefs.setInt('lastPage', lastPage);
     notifyListeners();
+    _syncNativeWidget();
   }
 
   void toggleBookmark(int page) {
@@ -253,6 +264,7 @@ class AppState extends ChangeNotifier {
     }
     _prefs.setString('counts_${_todayDateKey()}', jsonEncode(todayCounts));
     notifyListeners();
+    _syncNativeWidget();
   }
 
   void addKidsPoints(int delta) {
