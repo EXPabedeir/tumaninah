@@ -32,3 +32,4 @@ app/macos/Flutter/ephemeral/
 .env
 *.jks
 *.keystore
+app/android/key.properties
