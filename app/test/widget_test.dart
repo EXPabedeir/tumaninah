@@ -6,9 +6,16 @@ import 'package:tumaninah/theme/app_theme.dart';
 import 'package:tumaninah/utils/tajweed_parser.dart';
 
 void main() {
-  test('TajweedParser strips markup and produces colored spans accurately', () {
+  test('TajweedParser strips markup, normalizes Uthmani KFGQPC marks, and produces colored spans accurately', () {
     const sample = 'قُلْ هُوَ [h:8078[ٱ]للَّهُ أَحَ[q[د]ٌ';
-    expect(TajweedParser.stripTags(sample), 'قُلْ هُوَ ٱللَّهُ أَحَدٌ');
+    expect(TajweedParser.stripTags(sample), 'قُلۡ هُوَ ٱللَّهُ أَحَدٌ');
+
+    // Verify U+0672 (broken dotted-circle glyph in KFGQPC v18) is normalized to U+0670 dagger-alif!
+    const baqarahSample = 'ذ[n[َ\u0672]لِكَ [h:11[ٱ]لْكِتَ[n[ـٰ]بُ';
+    final normalized = TajweedParser.stripTags(baqarahSample);
+    expect(normalized.contains('\u0672'), isFalse);
+    expect(normalized.contains('\u0670'), isTrue);
+    expect(normalized.contains('\u06E1'), isTrue);
 
     final spans = TajweedParser.parse(
       sample,

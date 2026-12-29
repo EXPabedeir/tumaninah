@@ -39,9 +39,21 @@ class TajweedParser {
     }
   }
 
-  /// Strips all Tajweed markup brackets and returns pure Uthmani text.
+  /// Normalizes AlQuran Cloud `quran-tajweed` Unicode quirks into 100% authentic
+  /// King Fahd Complex (مصحف الحرم المكي / المدينة) Uthmani codepoints:
+  /// - `U+0672` (`ٲ` non-standard dagger-alif that renders as dotted-circle in KFGQPC v18) -> `U+0670` (`ٰ`)
+  /// - Silent alif `اْ` (`U+0627 U+0652`) -> `ا۟` (`U+0627 U+06DF` الصفر المستدير)
+  /// - Standard sukoon `ْ` (`U+0652`) -> `ۡ` (`U+06E1` رأس الحاء الصغيرة في مصحف المدينة)
+  static String normalizeUthmani(String input) {
+    return input
+        .replaceAll('\u0672', '\u0670')
+        .replaceAll('\u0627\u0652', '\u0627\u06DF')
+        .replaceAll('\u0652', '\u06E1');
+  }
+
+  /// Strips all Tajweed markup brackets and returns pure King Fahd Uthmani text.
   static String stripTags(String raw) {
-    return raw.replaceAllMapped(_tagRegex, (m) => m.group(2) ?? '');
+    return normalizeUthmani(raw.replaceAllMapped(_tagRegex, (m) => m.group(2) ?? ''));
   }
 
   /// Converts a raw Tajweed-tagged ayah string into inline styled [TextSpan]s
@@ -53,8 +65,9 @@ class TajweedParser {
     required bool tajweedEnabled,
     required TextStyle baseStyle,
   }) {
+    final normalizedRaw = normalizeUthmani(raw);
     if (!tajweedEnabled) {
-      return [TextSpan(text: stripTags(raw), style: baseStyle)];
+      return [TextSpan(text: stripTags(normalizedRaw), style: baseStyle)];
     }
 
     final chunks = <({String text, Color? color})>[];
@@ -76,9 +89,9 @@ class TajweedParser {
       }
     }
 
-    for (final match in _tagRegex.allMatches(raw)) {
+    for (final match in _tagRegex.allMatches(normalizedRaw)) {
       if (match.start > lastIndex) {
-        pushChunk(raw.substring(lastIndex, match.start), null);
+        pushChunk(normalizedRaw.substring(lastIndex, match.start), null);
       }
       final code = match.group(1) ?? '';
       final text = match.group(2) ?? '';
@@ -86,8 +99,8 @@ class TajweedParser {
       lastIndex = match.end;
     }
 
-    if (lastIndex < raw.length) {
-      pushChunk(raw.substring(lastIndex), null);
+    if (lastIndex < normalizedRaw.length) {
+      pushChunk(normalizedRaw.substring(lastIndex), null);
     }
 
     return chunks
