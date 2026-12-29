@@ -10,12 +10,14 @@ void main() {
     const sample = 'قُلْ هُوَ [h:8078[ٱ]للَّهُ أَحَ[q[د]ٌ';
     expect(TajweedParser.stripTags(sample), 'قُلۡ هُوَ ٱللَّهُ أَحَدٌ');
 
-    // Verify U+0672 (broken dotted-circle glyph in KFGQPC v18) is normalized to U+0670 dagger-alif!
-    const baqarahSample = 'ذ[n[َ\u0672]لِكَ [h:11[ٱ]لْكِتَ[n[ـٰ]بُ';
+    // Verify U+0672 and U+06DF (dotted-circle glyphs in KFGQPC v18) never appear in output!
+    const baqarahSample = 'ذ[n[َ\u0672]لِكَ [h:11[ٱ]لْكِتَ[n[ـٰ]بُ قَالُو[s[اْ] أَنَا\u06DF';
     final normalized = TajweedParser.stripTags(baqarahSample);
     expect(normalized.contains('\u0672'), isFalse);
+    expect(normalized.contains('\u06DF'), isFalse);
     expect(normalized.contains('\u0670'), isTrue);
     expect(normalized.contains('\u06E1'), isTrue);
+    expect(normalized.contains('\u0627\u0652'), isTrue);
 
     final spans = TajweedParser.parse(
       sample,

@@ -40,15 +40,17 @@ class TajweedParser {
   }
 
   /// Normalizes AlQuran Cloud `quran-tajweed` Unicode quirks into 100% authentic
-  /// King Fahd Complex (مصحف الحرم المكي / المدينة) Uthmani codepoints:
-  /// - `U+0672` (`ٲ` non-standard dagger-alif that renders as dotted-circle in KFGQPC v18) -> `U+0670` (`ٰ`)
-  /// - Silent alif `اْ` (`U+0627 U+0652`) -> `ا۟` (`U+0627 U+06DF` الصفر المستدير)
-  /// - Standard sukoon `ْ` (`U+0652`) -> `ۡ` (`U+06E1` رأس الحاء الصغيرة في مصحف المدينة)
+  /// King Fahd Complex (مصحف الحرم المكي / المدينة) Uthmani codepoints for `UthmanicHafs1Ver18.ttf`:
+  /// - `U+0672` (`ٲ` dotted-circle in KFGQPC v18) -> `U+0670` (`ٰ` authentic dagger-alif)
+  /// - `U+06DF` (`۟` dotted-circle in KFGQPC v18) & silent alif `اْ` -> `U+0652` (clean rounded zero الصفر المستدير)
+  /// - Regular sukoon `ْ` (`U+0652`) -> `ۡ` (`U+06E1` authentic Madinah Mushaf رأس الحاء الصغيرة)
   static String normalizeUthmani(String input) {
     return input
         .replaceAll('\u0672', '\u0670')
-        .replaceAll('\u0627\u0652', '\u0627\u06DF')
-        .replaceAll('\u0652', '\u06E1');
+        .replaceAll('\u06DF', '\uE001')
+        .replaceAll('\u0627\u0652', '\u0627\uE001')
+        .replaceAll('\u0652', '\u06E1')
+        .replaceAll('\uE001', '\u0652');
   }
 
   /// Strips all Tajweed markup brackets and returns pure King Fahd Uthmani text.
