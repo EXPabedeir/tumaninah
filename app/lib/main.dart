@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -8,6 +9,7 @@ import 'screens/onboarding_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/quran_repository.dart';
 import 'services/update_service.dart';
+import 'services/widget_sync_service.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 import 'widgets/tuma_logo.dart';
@@ -105,22 +107,80 @@ class _MainShell extends StatefulWidget {
   State<_MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<_MainShell> {
+class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   int _tab = 0;
   bool _sideNavOpen = false;
+  Timer? _periodicUpdateTimer;
+  String? _promptedVersion;
 
   @override
   void initState() {
     super.initState();
-    _checkForAppUpdateSilently();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetSyncService.setOnOpenTabHandler((tab) {
+      if (mounted && tab >= 0 && tab <= 3) {
+        setState(() => _tab = tab);
+      }
+    });
+    _syncFromNativeWidgets();
+    _checkAndSilentDownloadUpdate(force: true);
+    _periodicUpdateTimer = Timer.periodic(
+      const Duration(hours: 4),
+      (_) => _checkAndSilentDownloadUpdate(force: false),
+    );
   }
 
-  Future<void> _checkForAppUpdateSilently() async {
-    await Future.delayed(const Duration(seconds: 2));
-    final info = await UpdateService.checkForUpdate();
-    if (info != null && mounted) {
-      showUpdateAvailableSheet(context, info, isAr: widget.state.isAr);
+  @override
+  void dispose() {
+    _periodicUpdateTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncFromNativeWidgets();
+      _checkAndSilentDownloadUpdate(force: false);
     }
+  }
+
+  Future<void> _syncFromNativeWidgets() async {
+    final tab = await WidgetSyncService.consumePendingTab();
+    if (tab != null && mounted && tab >= 0 && tab <= 3) {
+      setState(() => _tab = tab);
+    }
+    final delta = await WidgetSyncService.consumeWidgetTasbihDelta();
+    if (delta > 0 && mounted) {
+      widget.state.recordWidgetTasbihDelta(delta);
+    }
+  }
+
+  /// Checks GitHub Releases periodically, silently downloads the APK in the background,
+  /// and presents a 1-tap instant install sheet only once the APK is fully ready!
+  Future<void> _checkAndSilentDownloadUpdate({required bool force}) async {
+    if (!UpdateService.isSupportedPlatform) return;
+    if (force) {
+      await Future.delayed(const Duration(seconds: 2));
+    } else {
+      final due = await UpdateService.shouldRunPeriodicCheck();
+      if (!due) return;
+    }
+
+    final info = await UpdateService.checkForUpdate();
+    if (info == null || !mounted) return;
+    if (_promptedVersion == info.latestVersion) return;
+
+    // Silently pre-download APK in the background while the user reads!
+    final apkPath = await UpdateService.downloadSilentlyToCache(info);
+    if (!mounted) return;
+    _promptedVersion = info.latestVersion;
+    showUpdateAvailableSheet(
+      context,
+      info,
+      isAr: widget.state.isAr,
+      preDownloadedApkPath: apkPath,
+    );
   }
 
   @override

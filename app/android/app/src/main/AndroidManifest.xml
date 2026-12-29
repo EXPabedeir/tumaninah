@@ -38,17 +38,32 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Native Android Home Screen Widget (Tuma'ninah Emerald & Gold) -->
+        <!-- Native Android Home Screen Widget 1: Quick Mushaf -->
         <receiver
             android:name=".TumaninahWidgetProvider"
             android:exported="true"
-            android:label="طمأنينة">
+            android:label="طمأنينة — المصحف">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/tumaninah_widget_info" />
+        </receiver>
+
+        <!-- Native Android Home Screen Widget 2: Interactive Tasbih Counter -->
+        <receiver
+            android:name=".TasbihWidgetProvider"
+            android:exported="true"
+            android:label="طمأنينة — التسبيح السريع">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.tumaninah.tumaninah.ACTION_TASBIH_INCREMENT" />
+                <action android:name="com.tumaninah.tumaninah.ACTION_TASBIH_NEXT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/tasbih_widget_info" />
         </receiver>
 
         <!-- Don't delete the meta-data below.

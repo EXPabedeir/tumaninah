@@ -59,13 +59,14 @@ class TumaninahWidgetProvider : AppWidgetProvider() {
                 "${toArabicDigits(todayAdhkar)} / ${toArabicDigits(dailyGoal)} ذكر"
             )
 
-            // Tap anywhere on widget to launch Tuma'ninah
+            // Tap anywhere on widget to jump directly into the Mushaf tab!
             val launchIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("open_tab", 1)
             }
             val pendingIntent = PendingIntent.getActivity(
                 context,
-                0,
+                201,
                 launchIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )

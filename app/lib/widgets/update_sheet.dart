@@ -3,9 +3,14 @@ import '../services/update_service.dart';
 import '../theme/app_theme.dart';
 import 'tuma_toast.dart';
 
-/// Modern in-app update sheet showing release notes, live download progress bar,
-/// and triggering Android's native package installer seamlessly.
-void showUpdateAvailableSheet(BuildContext context, AppUpdateInfo info, {required bool isAr}) {
+/// Modern in-app update sheet showing release notes, live download progress bar
+/// (or instant 1-tap install if already silently pre-downloaded in the background!).
+void showUpdateAvailableSheet(
+  BuildContext context,
+  AppUpdateInfo info, {
+  required bool isAr,
+  String? preDownloadedApkPath,
+}) {
   final c = TumaColors.of(context);
 
   showModalBottomSheet(
@@ -13,15 +18,24 @@ void showUpdateAvailableSheet(BuildContext context, AppUpdateInfo info, {require
     isDismissible: true,
     backgroundColor: c.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-    builder: (ctx) => _UpdateSheetContent(info: info, isAr: isAr),
+    builder: (ctx) => _UpdateSheetContent(
+      info: info,
+      isAr: isAr,
+      preDownloadedApkPath: preDownloadedApkPath,
+    ),
   );
 }
 
 class _UpdateSheetContent extends StatefulWidget {
   final AppUpdateInfo info;
   final bool isAr;
+  final String? preDownloadedApkPath;
 
-  const _UpdateSheetContent({required this.info, required this.isAr});
+  const _UpdateSheetContent({
+    required this.info,
+    required this.isAr,
+    this.preDownloadedApkPath,
+  });
 
   @override
   State<_UpdateSheetContent> createState() => _UpdateSheetContentState();
@@ -32,7 +46,21 @@ class _UpdateSheetContentState extends State<_UpdateSheetContent> {
   double _progress = 0.0;
   String? _error;
 
+  bool get _isReadyInstant => widget.preDownloadedApkPath != null;
+
   Future<void> _startDownload() async {
+    if (_isReadyInstant) {
+      try {
+        await UpdateService.installDownloadedApk(widget.preDownloadedApkPath!);
+        if (mounted) Navigator.pop(context);
+      } catch (_) {
+        if (mounted) {
+          TumaToast.show(context, widget.isAr ? 'تعذّر فتح المثبّت، حاول مجدداً.' : 'Could not open installer.', icon: Icons.error_outline_rounded, isWarning: true);
+        }
+      }
+      return;
+    }
+
     setState(() {
       _downloading = true;
       _progress = 0.0;
@@ -139,8 +167,13 @@ class _UpdateSheetContentState extends State<_UpdateSheetContent> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               onPressed: _startDownload,
-              icon: const Icon(Icons.download_rounded),
-              label: Text(ar ? 'تحميل وتحديث الآن' : 'Download & Update Now', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+              icon: Icon(_isReadyInstant ? Icons.bolt_rounded : Icons.download_rounded),
+              label: Text(
+                _isReadyInstant
+                    ? (ar ? 'تثبيت التحديث فوراً (تم التحميل بالخلفية) ⚡' : 'Install Now (Pre-downloaded) ⚡')
+                    : (ar ? 'تحميل وتحديث الآن' : 'Download & Update Now'),
+                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+              ),
             ),
             const SizedBox(height: 8),
             TextButton(

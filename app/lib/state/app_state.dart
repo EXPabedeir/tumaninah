@@ -277,6 +277,19 @@ class AppState extends ChangeNotifier {
     _syncNativeWidget();
   }
 
+  void recordWidgetTasbihDelta(int delta) {
+    if (delta <= 0) return;
+    final label = isAr ? 'التسبيح السريع (الويدجت)' : 'Quick Tasbih (Widget)';
+    todayCounts[label] = (todayCounts[label] ?? 0) + delta;
+    if (persona == PersonaMode.kids) {
+      kidsPoints += delta;
+      _prefs.setInt('kidsPoints', kidsPoints);
+    }
+    _prefs.setString('counts_${_todayDateKey()}', jsonEncode(todayCounts));
+    notifyListeners();
+    _syncNativeWidget();
+  }
+
   void addKidsPoints(int delta) {
     kidsPoints += delta;
     _prefs.setInt('kidsPoints', kidsPoints);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/update_service.dart';
+import '../services/widget_sync_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/reciter_picker_sheet.dart';
@@ -93,6 +94,73 @@ class SettingsScreen extends StatelessWidget {
                       value: state.autoAdvance,
                       activeThumbColor: c.primary,
                       onChanged: (v) => state.setAutoAdvance(v),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              // Home Screen Widgets (1-Tap Pin on Android / Xiaomi MIUI)
+              _card(
+                c,
+                title: ar ? 'ويدجت الشاشة الرئيسية (أندرويد)' : 'Home Screen Widgets (Android)',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      ar
+                          ? 'أضف ويدجت المصحف أو عدّاد التسبيح التفاعلي مباشرة لشاشتك الرئيسية بلمسة واحدة:'
+                          : 'Pin the Quick Mushaf or Interactive Tasbih widget right to your Home Screen:',
+                      style: TextStyle(fontSize: 12, color: c.textSecondary, height: 1.45),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+                              side: BorderSide(color: c.primary.withValues(alpha: 0.4)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            onPressed: () async {
+                              final ok = await WidgetSyncService.pinWidget('mushaf');
+                              if (!context.mounted) return;
+                              TumaToast.show(
+                                context,
+                                ok
+                                    ? (ar ? 'اختر "إضافة" لتثبيت ويدجت المصحف ✓' : 'Tap Add to pin Mushaf widget ✓')
+                                    : (ar ? 'افتح أدوات الشاشة ← أدوات Android ← طمأنينة' : 'Open Home Widgets → Android Widgets → Tuma’ninah'),
+                                icon: Icons.menu_book_rounded,
+                              );
+                            },
+                            icon: Icon(Icons.menu_book_rounded, size: 17, color: c.primary),
+                            label: Text(ar ? 'ويدجت المصحف' : 'Mushaf Widget', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.primary)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+                              side: BorderSide(color: c.accentGold.withValues(alpha: 0.55)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            onPressed: () async {
+                              final ok = await WidgetSyncService.pinWidget('tasbih');
+                              if (!context.mounted) return;
+                              TumaToast.show(
+                                context,
+                                ok
+                                    ? (ar ? 'اختر "إضافة" لتثبيت ويدجت التسبيح ✓' : 'Tap Add to pin Tasbih widget ✓')
+                                    : (ar ? 'افتح أدوات الشاشة ← أدوات Android ← طمأنينة' : 'Open Home Widgets → Android Widgets → Tuma’ninah'),
+                                icon: Icons.auto_awesome_rounded,
+                              );
+                            },
+                            icon: Icon(Icons.auto_awesome_rounded, size: 17, color: c.accentGold),
+                            label: Text(ar ? 'ويدجت التسبيح' : 'Tasbih Widget', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.accentGold)),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
