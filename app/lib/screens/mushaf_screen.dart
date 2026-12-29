@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/quran_models.dart';
 import '../services/quran_repository.dart';
 import '../state/app_state.dart';
@@ -27,6 +28,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
   int _currentPage = 562;
   int? _activeAyahGlobal; // Highlighted ayah during listening/repeat
+  AyahModel? _selectedAyah; // Highlighted ayah when user taps to inspect/play/copy
   bool _isPlaying = false;
   bool _isRepeatPause = false; // True when it's "Your Turn — Repeat Ayah"
   int _currentRepeatStep = 1;
@@ -60,7 +62,22 @@ class _MushafScreenState extends State<MushafScreen> {
     super.dispose();
   }
 
+  void _onTapAyah(AyahModel ayah) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_selectedAyah?.globalNumber == ayah.globalNumber) {
+        _selectedAyah = null;
+      } else {
+        _selectedAyah = ayah;
+        _showChrome = true;
+      }
+    });
+  }
+
   Future<void> _startPlaybackWithFirstTimeCheck(AyahModel ayah) async {
+    if (_selectedAyah != null) {
+      setState(() => _selectedAyah = null);
+    }
     if (!widget.state.repeatPromptShown && widget.state.persona != PersonaMode.kids) {
       await _showFirstTimeRepeatPrompt(ayah);
       return;
@@ -794,6 +811,97 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             ),
 
+            // Floating Liquid Glass Ayah Action Bar (appears when user taps an Ayah to highlight it!)
+            if (_selectedAyah != null && _showChrome)
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                bottom: _dockCollapsed ? 78 : (_isPlaying ? 124 : 88),
+                left: 16,
+                right: 16,
+                child: Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: c.surface.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: c.accentGold.withValues(alpha: 0.55), width: 1.2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.12),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: c.surfaceGold,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                ar
+                                    ? 'آية ${TajweedParser.toArabicDigits(_selectedAyah!.numberInSurah)}'
+                                    : 'Ayah ${_selectedAyah!.numberInSurah}',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.accentGold),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: c.primary,
+                                foregroundColor: c.textOnPrimary,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                              ),
+                              onPressed: () => _startPlaybackWithFirstTimeCheck(_selectedAyah!),
+                              icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                              label: Text(ar ? 'تشغيل' : 'Play', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                            ),
+                            const SizedBox(width: 6),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () {
+                                final clean = TajweedParser.stripTags(_selectedAyah!.rawTajweedText);
+                                final surah = TajweedParser.cleanArabicTitle(_selectedAyah!.surahNameAr);
+                                Clipboard.setData(ClipboardData(text: '﴿$clean﴾ [$surah: ${_selectedAyah!.numberInSurah}]'));
+                                setState(() => _selectedAyah = null);
+                                TumaToast.show(context, ar ? 'تم نسخ الآية بنجاح ✓' : 'Ayah copied ✓', icon: Icons.copy_rounded);
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(color: c.surfaceSubtle, shape: BoxShape.circle),
+                                child: Icon(Icons.copy_rounded, size: 16, color: c.textPrimary),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () => setState(() => _selectedAyah = null),
+                              child: Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(color: c.surfaceSubtle, shape: BoxShape.circle),
+                                child: Icon(Icons.close_rounded, size: 16, color: c.textSecondary),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
             // Whisper-quiet compact Audio/Repeat Pill (glides smoothly in sync with the Liquid Glass Dock!)
             if (_isPlaying && _showChrome)
               AnimatedPositioned(
@@ -1048,13 +1156,13 @@ class _MushafScreenState extends State<MushafScreen> {
             return _tajweedLegendRow(c, widget.state.isAr);
           }
           final a = ayahs[idx - 1];
-          final isAct = a.globalNumber == _activeAyahGlobal;
+          final isAct = a.globalNumber == (_selectedAyah?.globalNumber ?? _activeAyahGlobal);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (a.numberInSurah == 1) _surahOrnamentBanner(c, a),
               InkWell(
-                onTap: () => _startPlaybackWithFirstTimeCheck(a),
+                onTap: () => _onTapAyah(a),
                 borderRadius: BorderRadius.circular(18),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 220),
@@ -1265,9 +1373,10 @@ class _MushafScreenState extends State<MushafScreen> {
       int? highlightStart;
       int? highlightEnd;
 
+      final highlightedGlobal = _selectedAyah?.globalNumber ?? _activeAyahGlobal;
       for (final a in copy) {
-        final isAct = a.globalNumber == _activeAyahGlobal;
-        final recognizer = TapGestureRecognizer()..onTap = () => _startPlaybackWithFirstTimeCheck(a);
+        final isAct = a.globalNumber == highlightedGlobal;
+        final recognizer = TapGestureRecognizer()..onTap = () => _onTapAyah(a);
         _recognizers.add(recognizer);
 
         if (isAct) highlightStart = cursor;
@@ -1297,7 +1406,7 @@ class _MushafScreenState extends State<MushafScreen> {
           ));
         }
 
-        final marker = ' ﴿${TajweedParser.toArabicDigits(a.numberInSurah)}﴾ ';
+        final marker = ' ﴿${TajweedParser.toArabicDigits(a.numberInSurah)}﴾';
         cursor += marker.length;
         spans.add(TextSpan(
           text: marker,
@@ -1311,7 +1420,11 @@ class _MushafScreenState extends State<MushafScreen> {
           recognizer: recognizer,
         ));
 
+        // End highlight right at the closing ornament so it never bleeds into the next Ayah!
         if (isAct) highlightEnd = cursor;
+
+        cursor += 1;
+        spans.add(const TextSpan(text: ' '));
       }
 
       final fullSpan = TextSpan(children: spans);
@@ -1483,14 +1596,14 @@ class _RoundedAyahHighlightPainter extends CustomPainter {
     final fillPaint = Paint()..color = fillColor;
 
     for (final lineRect in mergedLines) {
-      // Generous, borderless soft capsule that preserves every single Arabic harakah & stop mark!
+      // Crisp horizontal bounds (zero bleed into adjacent Ayahs) + taller vertical capsule for tall Arabic harakat!
       final padded = Rect.fromLTRB(
-        (lineRect.left - 6).clamp(0.0, size.width),
-        lineRect.top + 1,
-        (lineRect.right + 6).clamp(0.0, size.width),
-        lineRect.bottom - 1,
+        (lineRect.left + 0.5).clamp(0.0, size.width),
+        lineRect.top - 2.5,
+        (lineRect.right - 0.5).clamp(0.0, size.width),
+        lineRect.bottom + 2.5,
       );
-      final rrect = RRect.fromRectAndRadius(padded, const Radius.circular(10));
+      final rrect = RRect.fromRectAndRadius(padded, const Radius.circular(11));
       canvas.drawRRect(rrect, fillPaint);
     }
   }
