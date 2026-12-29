@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
-        android:label="طمأنينة"
+        android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -43,7 +43,7 @@
             android:name=".TumaninahWidgetProvider"
             android:enabled="true"
             android:exported="true"
-            android:label="طمأنينة — المصحف">
+            android:label="@string/widget_mushaf_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -57,7 +57,7 @@
             android:name=".TasbihWidgetProvider"
             android:enabled="true"
             android:exported="true"
-            android:label="طمأنينة — التسبيح السريع">
+            android:label="@string/widget_tasbih_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.tumaninah.tumaninah.ACTION_TASBIH_INCREMENT" />

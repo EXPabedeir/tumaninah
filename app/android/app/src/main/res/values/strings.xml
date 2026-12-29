@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">طمأنينة</string>
+    <string name="widget_mushaf_label">طمأنينة — المصحف</string>
+    <string name="widget_tasbih_label">طمأنينة — التسبيح السريع</string>
     <string name="widget_description">أكمل قراءة المصحف مباشرة بلمسة واحدة من الشاشة الرئيسية</string>
     <string name="tasbih_widget_description">عدّاد تسبيح تفاعلي مباشر من الشاشة الرئيسية بدون فتح التطبيق</string>
 </resources>
