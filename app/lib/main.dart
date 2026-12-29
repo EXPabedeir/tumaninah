@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/adhkar_screen.dart';
@@ -106,6 +107,7 @@ class _MainShell extends StatefulWidget {
 
 class _MainShellState extends State<_MainShell> {
   int _tab = 0;
+  bool _sideNavOpen = false;
 
   @override
   void initState() {
@@ -125,6 +127,7 @@ class _MainShellState extends State<_MainShell> {
   Widget build(BuildContext context) {
     final c = TumaColors.of(context);
     final ar = widget.state.isAr;
+    final isLandscape = MediaQuery.orientationOf(context) == Orientation.landscape;
 
     final screens = [
       HomeScreen(
@@ -138,36 +141,199 @@ class _MainShellState extends State<_MainShell> {
       SettingsScreen(state: widget.state),
     ];
 
+    final navItems = [
+      (icon: Icons.home_outlined, active: Icons.home_rounded, label: ar ? 'الرئيسية' : 'Home'),
+      (icon: Icons.menu_book_outlined, active: Icons.menu_book_rounded, label: ar ? 'المصحف' : 'Mushaf'),
+      (icon: Icons.auto_awesome_outlined, active: Icons.auto_awesome_rounded, label: ar ? 'الأذكار' : 'Adhkar'),
+      (icon: Icons.settings_outlined, active: Icons.settings_rounded, label: ar ? 'الإعدادات' : 'Settings'),
+    ];
+
     return Scaffold(
-      body: IndexedStack(index: _tab, children: screens),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        backgroundColor: c.surface,
-        indicatorColor: c.surfaceEmerald,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded, color: c.primary),
-            label: ar ? 'الرئيسية' : 'Home',
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: IndexedStack(index: _tab, children: screens),
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book_rounded, color: c.primary),
-            label: ar ? 'المصحف' : 'Mushaf',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.auto_awesome_outlined),
-            selectedIcon: Icon(Icons.auto_awesome_rounded, color: c.primary),
-            label: ar ? 'الأذكار' : 'Adhkar',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded, color: c.primary),
-            label: ar ? 'الإعدادات' : 'Settings',
-          ),
+
+          // Landscape Mode: Collapsible Floating Liquid Glass Side Navigation (closed by default for maximum reading area!)
+          if (isLandscape) ...[
+            if (_sideNavOpen)
+              Positioned.fill(
+                child: GestureDetector(
+                  onTap: () => setState(() => _sideNavOpen = false),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    color: Colors.black.withValues(alpha: 0.22),
+                  ),
+                ),
+              ),
+
+            // Subtle Edge Handle when collapsed
+            AnimatedPositionedDirectional(
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              start: _sideNavOpen ? -56 : 0,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: GestureDetector(
+                  onTap: () => setState(() => _sideNavOpen = true),
+                  child: ClipRRect(
+                    borderRadius: const BorderRadiusDirectional.only(
+                      topEnd: Radius.circular(18),
+                      bottomEnd: Radius.circular(18),
+                    ),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                      child: Container(
+                        width: 32,
+                        height: 68,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: c.surface.withValues(alpha: 0.72),
+                          borderRadius: const BorderRadiusDirectional.only(
+                            topEnd: Radius.circular(18),
+                            bottomEnd: Radius.circular(18),
+                          ),
+                          border: Border.all(color: c.accentGold.withValues(alpha: 0.4), width: 1.2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.1),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                          color: c.primary,
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Expanded Floating Liquid Glass Side Rail
+            AnimatedPositionedDirectional(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+              start: _sideNavOpen ? 12 : -116,
+              top: 12,
+              bottom: 12,
+              child: SafeArea(
+                child: Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(26),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      child: Container(
+                        width: 84,
+                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: c.surface.withValues(alpha: 0.86),
+                          borderRadius: BorderRadius.circular(26),
+                          border: Border.all(color: c.accentGold.withValues(alpha: 0.35), width: 1.2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.14),
+                              blurRadius: 24,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (int i = 0; i < navItems.length; i++) ...[
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(18),
+                                  onTap: () => setState(() {
+                                    _tab = i;
+                                    _sideNavOpen = false;
+                                  }),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                                    decoration: BoxDecoration(
+                                      color: _tab == i ? c.surfaceEmerald : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(18),
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          _tab == i ? navItems[i].active : navItems[i].icon,
+                                          size: 22,
+                                          color: _tab == i ? c.primary : c.textSecondary,
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          navItems[i].label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: _tab == i ? FontWeight.bold : FontWeight.w500,
+                                            color: _tab == i ? c.primary : c.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (i < navItems.length - 1) const SizedBox(height: 4),
+                              ],
+                              const SizedBox(height: 6),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(99),
+                                onTap: () => setState(() => _sideNavOpen = false),
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: c.surfaceSubtle.withValues(alpha: 0.7),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    ar ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+                                    size: 18,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
+      bottomNavigationBar: isLandscape
+          ? null
+          : NavigationBar(
+              selectedIndex: _tab,
+              backgroundColor: c.surface,
+              indicatorColor: c.surfaceEmerald,
+              onDestinationSelected: (i) => setState(() => _tab = i),
+              destinations: navItems
+                  .map((n) => NavigationDestination(
+                        icon: Icon(n.icon),
+                        selectedIcon: Icon(n.active, color: c.primary),
+                        label: n.label,
+                      ))
+                  .toList(),
+            ),
     );
   }
 }
