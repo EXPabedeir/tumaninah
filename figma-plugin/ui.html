@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+      background: #FAF8F4;
+      color: #141917;
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .logo-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #1F5642;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    h1 { font-size: 16px; font-weight: 700; color: #141917; }
+    p.sub { font-size: 12px; color: #54605B; margin-top: 2px; }
+    .card {
+      background: #FFFFFF;
+      border: 1px solid #E6E1D6;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .list { list-style: none; font-size: 12px; color: #36413C; }
+    .list li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #C4A46B;
+      flex-shrink: 0;
+    }
+    .btn {
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 12px;
+      background: #1F5642;
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn:hover { background: #174232; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .progress-wrap {
+      margin-top: 14px;
+      display: none;
+    }
+    .progress-bar-bg {
+      width: 100%;
+      height: 8px;
+      background: #E6E1D6;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #1F5642;
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+    .status {
+      font-size: 12px;
+      color: #54605B;
+      text-align: center;
+    }
+    .status.done { color: #1F7A53; font-weight: 700; }
+    .status.err { color: #C44536; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo-box">
+      <svg width="26" height="26" viewBox="0 0 64 64" fill="none">
+        <path d="M16 32C16 23.1634 23.1634 16 32 16C40.8366 16 48 23.1634 48 32" stroke="#C4A46B" stroke-width="5.5" stroke-linecap="round"/>
+        <circle cx="32" cy="29" r="4.5" fill="#C4A46B"/>
+        <path d="M11 35C11 33.3431 12.3431 32 14 32H25C28.3137 32 31 34.2 32 36.8C33 34.2 35.6863 32 39 32H50C51.6569 32 53 33.3431 53 35V46C53 47.6569 51.6569 49 50 49H38C35.2 49 33 50.6 32 52.5C31 50.6 28.8 49 26 49H14C12.3431 49 11 47.6569 11 46V35Z" fill="#FFFFFF"/>
+      </svg>
+    </div>
+    <div>
+      <h1>مولّد «طمأنينة» v1 — Master Board</h1>
+      <p class="sub">صفحة واحدة مركّزة: المصحف + الأذكار الذكية • AR/EN • Light & Dark</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <ul class="list">
+      <li><span class="dot"></span><b>البداية والرئيسية (5 شاشات):</b> دخول مباشر بدون تسجيل إجباري + متابعة القراءة والأذكار</li>
+      <li><span class="dot"></span><b>المصحف الشريف (7 شاشات):</b> فهرس، عرض آية بآية أو صفحة (فاتح/داكن)، تجويد ملوّن، تكبير الخط، والترديد وراء الشيخ</li>
+      <li><span class="dot"></span><b>الأذكار الذكية (7 شاشات):</b> أذكار جاهزة أو مخصصة، عدّاد ينتقل أوتوماتيكياً (فاتح/داكن)، وسجل آخر اليوم</li>
+      <li><span class="dot"></span><b>الإعدادات والحالات (3 شاشات) + النسخة الإنجليزية LTR (8 شاشات) + الهوية ونظام التصميم</b> — 30 شاشة مركّزة في صفحة واحدة!</li>
+    </ul>
+  </div>
+
+  <button id="buildBtn" class="btn">ابدأ بناء المشروع بالكامل في Figma</button>
+
+  <div id="progressWrap" class="progress-wrap">
+    <div class="progress-bar-bg">
+      <div id="progressFill" class="progress-bar-fill"></div>
+    </div>
+    <div id="statusText" class="status">جاري التجهيز...</div>
+  </div>
+
+  <script>
+    const btn = document.getElementById('buildBtn');
+    const wrap = document.getElementById('progressWrap');
+    const fill = document.getElementById('progressFill');
+    const status = document.getElementById('statusText');
+
+    btn.onclick = () => {
+      btn.disabled = true;
+      wrap.style.display = 'block';
+      status.className = 'status';
+      status.textContent = 'جاري تحميل الخطوط وبناء المتغيرات...';
+      fill.style.width = '8%';
+      parent.postMessage({ pluginMessage: { type: 'BUILD_ALL' } }, '*');
+    };
+
+    window.onmessage = (event) => {
+      const msg = event.data.pluginMessage;
+      if (!msg) return;
+      if (msg.type === 'PROGRESS') {
+        fill.style.width = msg.percent + '%';
+        status.textContent = msg.text;
+      } else if (msg.type === 'DONE') {
+        fill.style.width = '100%';
+        status.className = 'status done';
+        status.textContent = msg.text;
+        btn.disabled = false;
+        btn.textContent = 'إعادة البناء';
+      } else if (msg.type === 'ERROR') {
+        status.className = 'status err';
+        status.textContent = 'حدث خطأ: ' + msg.text;
+        btn.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

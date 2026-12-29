@@ -1,0 +1,287 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/adhkar_models.dart';
+
+enum PersonaMode { kids, youth, seniors }
+enum MushafViewMode { verseByVerse, fullPage }
+
+class GiftItem {
+  final String id;
+  final String emoji;
+  final String nameAr;
+  final String nameEn;
+  final int cost;
+
+  const GiftItem({
+    required this.id,
+    required this.emoji,
+    required this.nameAr,
+    required this.nameEn,
+    required this.cost,
+  });
+
+  static List<GiftItem> forGender(bool isBoy) => [
+        const GiftItem(id: 'candy', emoji: '🍭', nameAr: 'مصاصة أو كاندي', nameEn: 'Lollipop or Candy', cost: 20),
+        const GiftItem(id: 'choco', emoji: '🍫', nameAr: 'شوكولاتة لذيذة', nameEn: 'Chocolate Bar', cost: 30),
+        const GiftItem(id: 'cake', emoji: '🍰', nameAr: 'قطعة كيكة', nameEn: 'Slice of Cake', cost: 50),
+        GiftItem(
+          id: 'toy',
+          emoji: isBoy ? '🦸‍♂️' : '🪆',
+          nameAr: isBoy ? 'لعبة بطل خارق' : 'عروسة لعبة جميلة',
+          nameEn: isBoy ? 'Superhero Toy' : 'Pretty Doll',
+          cost: 150,
+        ),
+      ];
+}
+
+class AppState extends ChangeNotifier {
+  late SharedPreferences _prefs;
+  bool _initialized = false;
+
+  bool get initialized => _initialized;
+
+  // Onboarding & Core Preferences
+  bool onboardingDone = false;
+  ThemeMode themeMode = ThemeMode.light;
+  String languageCode = 'ar'; // 'ar' or 'en'
+  PersonaMode persona = PersonaMode.youth;
+  bool childIsBoy = true;
+
+  // Mushaf Preferences
+  MushafViewMode mushafViewMode = MushafViewMode.fullPage;
+  double fontSize = 24.0;
+  bool tajweedEnabled = true;
+  String reciterId = 'husary_muallim';
+  int repeatCount = 3;
+  int lastPage = 604; // Starts on Al-Ikhlas / Juz Amma or page 1
+  List<int> bookmarkedPages = [1, 293, 562];
+
+  // Adhkar & Daily Count Log
+  List<DhikrItem> customAdhkar = [];
+  Map<String, int> todayCounts = {}; // dhikrText -> count completed today
+  int dailyAdhkarGoal = 300;
+  bool autoAdvance = true;
+
+  // Kids Points & Requested Gifts (v2 Ready)
+  int kidsPoints = 65;
+  List<String> requestedGifts = [];
+
+  bool get isAr => languageCode == 'ar';
+  Locale get locale => Locale(languageCode);
+
+  int get totalAdhkarToday => todayCounts.values.fold(0, (a, b) => a + b);
+
+  Future<void> init() async {
+    _prefs = await SharedPreferences.getInstance();
+    onboardingDone = _prefs.getBool('onboardingDone') ?? false;
+    final tm = _prefs.getString('themeMode') ?? 'light';
+    themeMode = tm == 'dark'
+        ? ThemeMode.dark
+        : tm == 'system'
+            ? ThemeMode.system
+            : ThemeMode.light;
+    languageCode = _prefs.getString('languageCode') ?? 'ar';
+    final pIdx = _prefs.getInt('persona') ?? PersonaMode.youth.index;
+    persona = PersonaMode.values[pIdx.clamp(0, PersonaMode.values.length - 1)];
+    childIsBoy = _prefs.getBool('childIsBoy') ?? true;
+
+    final vmIdx = _prefs.getInt('mushafViewMode') ?? MushafViewMode.fullPage.index;
+    mushafViewMode = MushafViewMode.values[vmIdx.clamp(0, 1)];
+    fontSize = _prefs.getDouble('fontSize') ?? 24.0;
+    tajweedEnabled = _prefs.getBool('tajweedEnabled') ?? true;
+    reciterId = _prefs.getString('reciterId') ?? 'husary_muallim';
+    repeatCount = _prefs.getInt('repeatCount') ?? 3;
+    lastPage = _prefs.getInt('lastPage') ?? 562;
+    autoAdvance = _prefs.getBool('autoAdvance') ?? true;
+    kidsPoints = _prefs.getInt('kidsPoints') ?? 65;
+
+    final bmRaw = _prefs.getStringList('bookmarkedPages');
+    if (bmRaw != null) {
+      bookmarkedPages = bmRaw.map((e) => int.tryParse(e) ?? 1).toList();
+    }
+
+    final customRaw = _prefs.getString('customAdhkar');
+    if (customRaw != null) {
+      final list = jsonDecode(customRaw) as List<dynamic>;
+      customAdhkar = list.map((e) => DhikrItem.fromJson(e as Map<String, dynamic>)).toList();
+    } else {
+      customAdhkar = const [
+        DhikrItem(id: 'c1', textAr: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', textEn: 'SubhanAllahi wa bihamdihi', targetCount: 33, categoryId: 'custom', isCustom: true),
+        DhikrItem(id: 'c2', textAr: 'أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ', textEn: 'Astaghfirullaha al-Azim', targetCount: 100, categoryId: 'custom', isCustom: true),
+      ];
+    }
+
+    final todayKey = _todayDateKey();
+    final countsRaw = _prefs.getString('counts_$todayKey');
+    if (countsRaw != null) {
+      final map = jsonDecode(countsRaw) as Map<String, dynamic>;
+      todayCounts = map.map((k, v) => MapEntry(k, v as int));
+    }
+
+    requestedGifts = _prefs.getStringList('requestedGifts') ?? [];
+    _initialized = true;
+    notifyListeners();
+  }
+
+  String _todayDateKey() {
+    final now = DateTime.now();
+    return '${now.year}-${now.month}-${now.day}';
+  }
+
+  void completeOnboarding() {
+    onboardingDone = true;
+    _prefs.setBool('onboardingDone', true);
+    notifyListeners();
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    themeMode = mode;
+    _prefs.setString('themeMode', mode == ThemeMode.dark ? 'dark' : mode == ThemeMode.system ? 'system' : 'light');
+    notifyListeners();
+  }
+
+  void setLanguage(String code) {
+    languageCode = code;
+    _prefs.setString('languageCode', code);
+    notifyListeners();
+  }
+
+  void setPersona(PersonaMode mode) {
+    persona = mode;
+    _prefs.setInt('persona', mode.index);
+    // Apply smart UX presets automatically!
+    if (mode == PersonaMode.kids) {
+      mushafViewMode = MushafViewMode.verseByVerse;
+      fontSize = 28.0;
+      tajweedEnabled = true;
+      reciterId = 'minshawi_murattal';
+      repeatCount = 3;
+    } else if (mode == PersonaMode.seniors) {
+      mushafViewMode = MushafViewMode.verseByVerse;
+      fontSize = 32.0;
+      tajweedEnabled = true;
+    } else {
+      fontSize = 24.0;
+    }
+    _prefs.setInt('mushafViewMode', mushafViewMode.index);
+    _prefs.setDouble('fontSize', fontSize);
+    _prefs.setBool('tajweedEnabled', tajweedEnabled);
+    _prefs.setString('reciterId', reciterId);
+    _prefs.setInt('repeatCount', repeatCount);
+    notifyListeners();
+  }
+
+  void setChildGender(bool isBoy) {
+    childIsBoy = isBoy;
+    _prefs.setBool('childIsBoy', isBoy);
+    notifyListeners();
+  }
+
+  void setMushafViewMode(MushafViewMode mode) {
+    mushafViewMode = mode;
+    _prefs.setInt('mushafViewMode', mode.index);
+    notifyListeners();
+  }
+
+  void setFontSize(double size) {
+    fontSize = size.clamp(18.0, 40.0);
+    _prefs.setDouble('fontSize', fontSize);
+    notifyListeners();
+  }
+
+  void setTajweedEnabled(bool val) {
+    tajweedEnabled = val;
+    _prefs.setBool('tajweedEnabled', val);
+    notifyListeners();
+  }
+
+  void setReciter(String id) {
+    reciterId = id;
+    _prefs.setString('reciterId', id);
+    notifyListeners();
+  }
+
+  void setRepeatCount(int count) {
+    repeatCount = count;
+    _prefs.setInt('repeatCount', count);
+    notifyListeners();
+  }
+
+  void setLastPage(int page) {
+    lastPage = page.clamp(1, 604);
+    _prefs.setInt('lastPage', lastPage);
+    notifyListeners();
+  }
+
+  void toggleBookmark(int page) {
+    if (bookmarkedPages.contains(page)) {
+      bookmarkedPages.remove(page);
+    } else {
+      bookmarkedPages.add(page);
+      bookmarkedPages.sort();
+    }
+    _prefs.setStringList('bookmarkedPages', bookmarkedPages.map((e) => e.toString()).toList());
+    notifyListeners();
+  }
+
+  void addCustomDhikr(String text, int targetCount) {
+    final item = DhikrItem(
+      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+      textAr: text.trim(),
+      textEn: text.trim(),
+      targetCount: targetCount,
+      categoryId: 'custom',
+      isCustom: true,
+    );
+    customAdhkar = [...customAdhkar, item];
+    _prefs.setString('customAdhkar', jsonEncode(customAdhkar.map((e) => e.toJson()).toList()));
+    notifyListeners();
+  }
+
+  void deleteCustomDhikr(String id) {
+    customAdhkar = customAdhkar.where((e) => e.id != id).toList();
+    _prefs.setString('customAdhkar', jsonEncode(customAdhkar.map((e) => e.toJson()).toList()));
+    notifyListeners();
+  }
+
+  void recordDhikrTap(String dhikrLabel) {
+    todayCounts[dhikrLabel] = (todayCounts[dhikrLabel] ?? 0) + 1;
+    if (persona == PersonaMode.kids) {
+      kidsPoints += 1;
+      _prefs.setInt('kidsPoints', kidsPoints);
+    }
+    _prefs.setString('counts_${_todayDateKey()}', jsonEncode(todayCounts));
+    notifyListeners();
+  }
+
+  void addKidsPoints(int delta) {
+    kidsPoints += delta;
+    _prefs.setInt('kidsPoints', kidsPoints);
+    notifyListeners();
+  }
+
+  bool requestGift(GiftItem gift) {
+    if (kidsPoints < gift.cost) return false;
+    kidsPoints -= gift.cost;
+    requestedGifts = [...requestedGifts, '${gift.emoji} ${isAr ? gift.nameAr : gift.nameEn}'];
+    _prefs.setInt('kidsPoints', kidsPoints);
+    _prefs.setStringList('requestedGifts', requestedGifts);
+    notifyListeners();
+    return true;
+  }
+
+  void approveAndDeliverGift(int index) {
+    if (index < 0 || index >= requestedGifts.length) return;
+    final copy = [...requestedGifts]..removeAt(index);
+    requestedGifts = copy;
+    _prefs.setStringList('requestedGifts', requestedGifts);
+    notifyListeners();
+  }
+
+  void setAutoAdvance(bool val) {
+    autoAdvance = val;
+    _prefs.setBool('autoAdvance', val);
+    notifyListeners();
+  }
+}

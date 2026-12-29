@@ -1,0 +1,79 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tumaninah/state/app_state.dart';
+import 'package:tumaninah/theme/app_theme.dart';
+import 'package:tumaninah/utils/tajweed_parser.dart';
+
+void main() {
+  test('TajweedParser strips markup and produces colored spans accurately', () {
+    const sample = 'قُلْ هُوَ [h:8078[ٱ]للَّهُ أَحَ[q[د]ٌ';
+    expect(TajweedParser.stripTags(sample), 'قُلْ هُوَ ٱللَّهُ أَحَدٌ');
+
+    final spans = TajweedParser.parse(
+      sample,
+      colors: TumaColors.light,
+      tajweedEnabled: true,
+      baseStyle: const TextStyle(color: Colors.black),
+    );
+    expect(spans.length, greaterThan(1));
+    expect(spans.any((s) => s.style?.color == TumaColors.light.tajweedQalqalah), isTrue);
+  });
+
+  test('Arabic digits conversion works properly', () {
+    expect(TajweedParser.toArabicDigits(604), '٦٠٤');
+    expect(TajweedParser.toArabicDigits(33), '٣٣');
+  });
+
+  test('AppState adaptive personas configure font size, view mode, and reciter', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState();
+    await state.init();
+
+    state.setPersona(PersonaMode.kids);
+    expect(state.mushafViewMode, MushafViewMode.verseByVerse);
+    expect(state.fontSize, 28.0);
+    expect(state.reciterId, 'minshawi_murattal');
+    expect(state.repeatCount, 3);
+
+    state.setPersona(PersonaMode.seniors);
+    expect(state.fontSize, 32.0);
+    expect(state.mushafViewMode, MushafViewMode.verseByVerse);
+  });
+
+  test('Kids gift redemption and Parent approval workflow works end-to-end', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState();
+    await state.init();
+
+    final gifts = GiftItem.forGender(true);
+    final choco = gifts.firstWhere((g) => g.id == 'choco'); // 30 pts
+    expect(state.kidsPoints, 65);
+
+    final ok = state.requestGift(choco);
+    expect(ok, isTrue);
+    expect(state.kidsPoints, 35);
+    expect(state.requestedGifts.length, 1);
+
+    state.approveAndDeliverGift(0);
+    expect(state.requestedGifts, isEmpty);
+  });
+
+  test('Custom Dhikr creation, daily count log, and deletion work cleanly', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState();
+    await state.init();
+
+    final initialLen = state.customAdhkar.length;
+    state.addCustomDhikr('لا إله إلا الله', 50);
+    expect(state.customAdhkar.length, initialLen + 1);
+    expect(state.customAdhkar.last.targetCount, 50);
+
+    state.recordDhikrTap('لا إله إلا الله');
+    state.recordDhikrTap('لا إله إلا الله');
+    expect(state.totalAdhkarToday, 2);
+
+    state.deleteCustomDhikr(state.customAdhkar.last.id);
+    expect(state.customAdhkar.length, initialLen);
+  });
+}

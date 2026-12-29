@@ -1,0 +1,594 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../models/adhkar_models.dart';
+import '../state/app_state.dart';
+import '../theme/app_theme.dart';
+import '../utils/tajweed_parser.dart';
+import '../widgets/tuma_motion.dart';
+import '../widgets/tuma_toast.dart';
+
+class AdhkarScreen extends StatefulWidget {
+  final AppState state;
+  const AdhkarScreen({super.key, required this.state});
+
+  @override
+  State<AdhkarScreen> createState() => _AdhkarScreenState();
+}
+
+class _AdhkarScreenState extends State<AdhkarScreen> {
+  String _selectedCategoryId = 'after_prayer';
+  int _activeIndex = 0;
+  int _currentCount = 0;
+  bool _burstTrigger = false;
+
+  List<DhikrItem> _itemsFor(String catId) {
+    if (catId == 'custom') return widget.state.customAdhkar;
+    final cat = DefaultAdhkarData.categories.firstWhere(
+      (c) => c.id == catId,
+      orElse: () => DefaultAdhkarData.categories.first,
+    );
+    return cat.items;
+  }
+
+  void _selectCategory(String id) {
+    setState(() {
+      _selectedCategoryId = id;
+      _activeIndex = 0;
+      _currentCount = 0;
+    });
+  }
+
+  void _handleTap(List<DhikrItem> list) {
+    if (list.isEmpty) return;
+    final idx = _activeIndex.clamp(0, list.length - 1);
+    final item = list[idx];
+
+    HapticFeedback.lightImpact();
+    widget.state.recordDhikrTap(item.textAr);
+
+    final nextCount = _currentCount + 1;
+    if (nextCount >= item.targetCount) {
+      HapticFeedback.mediumImpact();
+      setState(() => _burstTrigger = true);
+      Future.delayed(const Duration(milliseconds: 750), () {
+        if (mounted) setState(() => _burstTrigger = false);
+      });
+      if (widget.state.autoAdvance) {
+        if (idx + 1 < list.length) {
+          setState(() {
+            _activeIndex = idx + 1;
+            _currentCount = 0;
+          });
+          TumaToast.show(
+            context,
+            widget.state.isAr ? 'تم! انتقل تلقائياً للذكر التالي' : 'Done! Auto-advanced to next Dhikr',
+            icon: Icons.auto_awesome_rounded,
+            duration: const Duration(milliseconds: 1300),
+          );
+        } else {
+          setState(() {
+            _activeIndex = 0;
+            _currentCount = 0;
+          });
+          _showCompletionDialog();
+        }
+      } else {
+        setState(() => _currentCount = nextCount);
+      }
+    } else {
+      setState(() => _currentCount = nextCount);
+    }
+  }
+
+  void _showCompletionDialog() {
+    final ar = widget.state.isAr;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ar ? 'تقبّل الله منك! ✨' : 'Well Done! ✨', textAlign: TextAlign.center),
+        content: Text(
+          ar
+              ? 'أتممت قائمة الأذكار بنجاح — إجمالي أذكارك اليوم الآن ${TajweedParser.toArabicDigits(widget.state.totalAdhkarToday)} ذكراً.'
+              : 'You completed this Adhkar list! Total today: ${widget.state.totalAdhkarToday}.',
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ar ? 'الحمد لله' : 'Alhamdulillah'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openAddCustomDhikrSheet() {
+    final c = TumaColors.of(context);
+    final ar = widget.state.isAr;
+    final textCtrl = TextEditingController();
+    final customCountCtrl = TextEditingController();
+    int selectedTarget = 33;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 18, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99)))),
+              const SizedBox(height: 14),
+              Text(ar ? 'أضف ذكرك الخاص وحدد العدد' : 'Write Custom Dhikr & Target Count', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: textCtrl,
+                decoration: InputDecoration(
+                  hintText: ar ? 'مثال: أستغفر الله العظيم وأتوب إليه' : 'e.g. Astaghfirullah al-Azim',
+                  filled: true,
+                  fillColor: c.canvas,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(ar ? 'العدد المستهدف قبل الانتقال التلقائي:' : 'Target count before auto-advance:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textSecondary)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [7, 33, 100, 1000].map((cnt) {
+                  return ChoiceChip(
+                    label: Text(ar ? TajweedParser.toArabicDigits(cnt) : '$cnt'),
+                    selected: selectedTarget == cnt && customCountCtrl.text.isEmpty,
+                    onSelected: (_) => setSheetState(() {
+                      selectedTarget = cnt;
+                      customCountCtrl.clear();
+                    }),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: customCountCtrl,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => setSheetState(() {}),
+                decoration: InputDecoration(
+                  hintText: ar ? 'أو اكتب أي عدد مخصص (مثلاً: 40 أو 70)...' : 'Or type any custom count (e.g. 40, 70)...',
+                  filled: true,
+                  fillColor: c.canvas,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.primary,
+                  foregroundColor: c.textOnPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: () {
+                  if (textCtrl.text.trim().isEmpty) return;
+                  final customNum = int.tryParse(customCountCtrl.text.trim());
+                  final finalTarget = (customNum != null && customNum > 0) ? customNum : selectedTarget;
+                  widget.state.addCustomDhikr(textCtrl.text, finalTarget);
+                  Navigator.pop(ctx);
+                  _selectCategory('custom');
+                },
+                icon: const Icon(Icons.check_rounded),
+                label: Text(ar ? 'حفظ وبدء التسبيح الآن' : 'Save & Start Counting'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openDailyLogSheet() {
+    final c = TumaColors.of(context);
+    final ar = widget.state.isAr;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99)))),
+            const SizedBox(height: 14),
+            Text(ar ? 'سجل أذكار آخر اليوم' : 'Today’s Adhkar Log', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: c.textPrimary)),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(color: c.surfaceEmerald, borderRadius: BorderRadius.circular(18)),
+              child: Column(
+                children: [
+                  Text(
+                    ar ? '${TajweedParser.toArabicDigits(widget.state.totalAdhkarToday)} ذكراً' : '${widget.state.totalAdhkarToday} Total',
+                    style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: c.primary),
+                  ),
+                  Text(ar ? 'إجمالي تسبيحاتك وأذكارك المسجّلة اليوم' : 'Total Dhikr logged today', style: TextStyle(fontSize: 12, color: c.textSecondary)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (widget.state.todayCounts.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(ar ? 'ابدأ التسبيح ليظهر سجل أذكارك اليوم هنا.' : 'Start counting to see your daily breakdown here.', textAlign: TextAlign.center, style: TextStyle(color: c.textSecondary)),
+              )
+            else
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: widget.state.todayCounts.entries
+                      .map((e) => ListTile(
+                            dense: true,
+                            title: Text(e.key, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            trailing: Chip(
+                              label: Text(ar ? TajweedParser.toArabicDigits(e.value) : '${e.value}'),
+                              backgroundColor: c.surfaceGold,
+                            ),
+                          ))
+                      .toList(),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TumaColors.of(context);
+    final ar = widget.state.isAr;
+    final isTablet = MediaQuery.of(context).size.width >= 820;
+    final items = _itemsFor(_selectedCategoryId);
+    final activeIdx = items.isEmpty ? 0 : _activeIndex.clamp(0, items.length - 1);
+    final current = items.isNotEmpty ? items[activeIdx] : null;
+    final nextItem = (items.length > 1 && activeIdx + 1 < items.length) ? items[activeIdx + 1] : null;
+
+    if (isTablet) {
+      // Tablet Split-View: Sidebar Categories + Log | Giant Counter Stage
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              SizedBox(width: 340, child: _buildSidebar(c, ar)),
+              const SizedBox(width: 20),
+              Expanded(child: _buildCounterStage(c, ar, items, current, nextItem, activeIdx)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Mobile Clean Layout: Top Category Chips + Giant Auto-Advance Counter
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(ar ? 'الأذكار الذكية' : 'Smart Adhkar', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                Row(
+                  children: [
+                    IconButton(onPressed: _openDailyLogSheet, icon: Icon(Icons.bar_chart_rounded, color: c.primary), tooltip: ar ? 'سجل اليوم' : 'Daily Log'),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: c.primary,
+                        foregroundColor: c.textOnPrimary,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                      ),
+                      onPressed: _openAddCustomDhikrSheet,
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: Text(ar ? 'اكتب ذكراً' : 'Write', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _catChip(c, 'after_prayer', ar ? 'بعد الصلاة' : 'After Prayer'),
+                  _catChip(c, 'morning', ar ? 'الصباح' : 'Morning'),
+                  _catChip(c, 'evening', ar ? 'المساء' : 'Evening'),
+                  _catChip(c, 'custom', ar ? 'أذكاري المخصصة' : 'My Custom'),
+                  if (widget.state.persona == PersonaMode.kids) _catChip(c, 'kids', ar ? 'أذكار البطل ⭐' : 'Kids ⭐'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Expanded(child: _buildCounterStage(c, ar, items, current, nextItem, activeIdx)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSidebar(TumaColors c, bool ar) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: c.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(ar ? 'الأذكار وسجل اليوم' : 'Adhkar & Daily Log', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: c.textPrimary)),
+          const SizedBox(height: 12),
+          InkWell(
+            onTap: _openDailyLogSheet,
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: c.surfaceEmerald, borderRadius: BorderRadius.circular(16)),
+              child: Column(
+                children: [
+                  Text(
+                    ar ? '${TajweedParser.toArabicDigits(widget.state.totalAdhkarToday)} ذكراً اليوم' : '${widget.state.totalAdhkarToday} Today',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: c.primary),
+                  ),
+                  Text(ar ? 'اضغط لعرض التفصيل الكامل' : 'Tap to view breakdown', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Expanded(
+            child: ListView(
+              children: [
+                ...DefaultAdhkarData.categories.map((cat) => _sidebarTile(c, cat.id, ar ? cat.titleAr : cat.titleEn, ar ? cat.subtitleAr : cat.subtitleEn)),
+                _sidebarTile(c, 'custom', ar ? 'قائمة أذكاري المخصصة' : 'My Custom Adhkar', ar ? '${widget.state.customAdhkar.length} أذكار' : '${widget.state.customAdhkar.length} items'),
+              ],
+            ),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: c.primary,
+              foregroundColor: c.textOnPrimary,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: _openAddCustomDhikrSheet,
+            icon: const Icon(Icons.add_rounded),
+            label: Text(ar ? 'اكتب ذكراً مخصصاً' : 'Write Custom Dhikr'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sidebarTile(TumaColors c, String id, String title, String sub) {
+    final sel = _selectedCategoryId == id;
+    return InkWell(
+      onTap: () => _selectCategory(id),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: sel ? c.surfaceGold : c.canvas,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: sel ? c.accentGold : c.borderSubtle),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: sel ? c.primary : c.textPrimary)),
+            Text(sub, style: TextStyle(fontSize: 11, color: c.textSecondary)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCounterStage(TumaColors c, bool ar, List<DhikrItem> items, DhikrItem? current, DhikrItem? nextItem, int activeIdx) {
+    if (current == null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(ar ? 'لا توجد أذكار مخصصة بعد' : 'No custom Adhkar yet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary)),
+            const SizedBox(height: 10),
+            FilledButton(onPressed: _openAddCustomDhikrSheet, child: Text(ar ? 'اكتب أول ذكر الآن' : 'Write Your First Dhikr')),
+          ],
+        ),
+      );
+    }
+
+    final ratio = (_currentCount / current.targetCount).clamp(0.0, 1.0);
+    final isBig = widget.state.persona == PersonaMode.seniors || widget.state.persona == PersonaMode.kids;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: c.borderSubtle),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Top Playlist Counter + Auto-Advance Indicator
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                ar ? 'الذكر ${TajweedParser.toArabicDigits(activeIdx + 1)} من ${TajweedParser.toArabicDigits(items.length)}' : 'Dhikr ${activeIdx + 1} of ${items.length}',
+                style: TextStyle(fontWeight: FontWeight.bold, color: c.textSecondary),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: c.surfaceEmerald, borderRadius: BorderRadius.circular(999)),
+                child: Text(ar ? 'انتقال تلقائي مفعّل ✓' : 'Auto-Advance ON ✓', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.primary)),
+              ),
+            ],
+          ),
+
+          // Smooth Animated Transition when Auto-Advancing to Next Dhikr!
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 340),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: Tween<Offset>(begin: const Offset(0, 0.14), end: Offset.zero).animate(anim),
+                  child: child,
+                ),
+              ),
+              child: Text(
+                ar ? current.textAr : current.textEn,
+                key: ValueKey(current.id),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: isBig ? 26 : 22,
+                  fontWeight: FontWeight.bold,
+                  color: c.primary,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          ),
+
+          // Giant Calm Tap Counter Circle with Breathing Ring, Pressable Spring & Star Burst!
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              TumaStarBurst(trigger: _burstTrigger, color: c.accentGold),
+              TumaBreathingRing(
+                active: true,
+                glowColor: c.accentGold,
+                padding: 12,
+                child: TumaPressable(
+                  onTap: () => _handleTap(items),
+                  pressedScale: 0.94,
+                  haptic: false,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox(
+                        width: isBig ? 230 : 210,
+                        height: isBig ? 230 : 210,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: ratio),
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          builder: (_, val, _) => CircularProgressIndicator(
+                            value: val,
+                            strokeWidth: 8,
+                            backgroundColor: c.surfaceGold,
+                            color: c.primary,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: isBig ? 204 : 186,
+                        height: isBig ? 204 : 186,
+                        decoration: BoxDecoration(
+                          color: c.surfaceEmerald,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: c.accentGold, width: 2),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            TumaAnimatedCounter(
+                              text: ar ? TajweedParser.toArabicDigits(_currentCount) : '$_currentCount',
+                              style: TextStyle(fontSize: isBig ? 68 : 60, fontWeight: FontWeight.bold, color: c.primary),
+                            ),
+                            Text(
+                              ar ? 'من ${TajweedParser.toArabicDigits(current.targetCount)}' : 'of ${current.targetCount}',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.accentGold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // Next-Up Auto-Advance Preview + Reset
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(color: c.canvas, borderRadius: BorderRadius.circular(14)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    nextItem != null
+                        ? (ar ? 'التالي تلقائياً: ${nextItem.textAr} (${TajweedParser.toArabicDigits(nextItem.targetCount)})' : 'Up next: ${nextItem.textEn} (${nextItem.targetCount})')
+                        : (ar ? 'آخر ذكر في القائمة • انقر للإتمام ✨' : 'Final Dhikr in list • Tap to finish ✨'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary),
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (current.isCustom)
+                      IconButton(
+                        tooltip: ar ? 'حذف هذا الذكر' : 'Delete Dhikr',
+                        onPressed: () {
+                          widget.state.deleteCustomDhikr(current.id);
+                          setState(() {
+                            _activeIndex = 0;
+                            _currentCount = 0;
+                          });
+                        },
+                        icon: Icon(Icons.delete_outline_rounded, size: 19, color: c.danger),
+                      ),
+                    TextButton(
+                      onPressed: () => setState(() => _currentCount = 0),
+                      child: Text(ar ? 'تصفير' : 'Reset', style: TextStyle(color: c.primary, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _catChip(TumaColors c, String id, String label) {
+    final sel = _selectedCategoryId == id;
+    return Padding(
+      padding: const EdgeInsets.only(left: 8, right: 2),
+      child: ChoiceChip(
+        label: Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: sel ? c.textOnPrimary : c.textPrimary)),
+        selected: sel,
+        selectedColor: c.primary,
+        backgroundColor: c.surface,
+        onSelected: (_) => _selectCategory(id),
+      ),
+    );
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Tuma’ninah (طمأنينة) — Master UI Generator",
+  "id": "quran-hifz-rtl-ui-generator-001",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["none"]
+  }
+}
