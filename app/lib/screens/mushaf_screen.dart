@@ -1006,62 +1006,60 @@ class _MushafScreenState extends State<MushafScreen> {
     }
 
     // Authentic Adaptive Full-Page Mushaf Layout:
-    // 1. Measures exact available screen width & height via LayoutBuilder
-    // 2. Flows all ayahs continuously inline with TextAlign.justify (like printed Madinah Mushaf)
-    // 3. Auto-scales font to fit cleanly without ugly scrollbars or dock overlap
-    final bottomReserve = _isPlaying ? 142.0 : 88.0;
-    final topReserve = widget.state.persona == PersonaMode.kids ? 118.0 : 68.0;
+    // Text flows all the way behind the translucent Liquid Glass dock (true iOS 27 feel!)
+    // and adapts font size so the whole page fits cleanly without unnecessary scrolling.
+    final bottomPad = _isPlaying ? 128.0 : (_dockCollapsed ? 18.0 : 82.0);
+    final topPad = widget.state.persona == PersonaMode.kids ? 114.0 : 64.0;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, topReserve, 16, bottomReserve),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final fitSize = _computeAdaptivePageFontSize(
-            ayahs: ayahs,
-            width: math.min(constraints.maxWidth, 660),
-            height: constraints.maxHeight,
-          );
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 660),
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: _buildFullPageContent(c, ayahs, fontSize: fitSize),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                            decoration: BoxDecoration(color: c.surfaceGold, borderRadius: BorderRadius.circular(999)),
-                            child: Text(
-                              TajweedParser.toArabicDigits(pageNum),
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.accentGold),
-                            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final usableHeight = math.max(240.0, constraints.maxHeight - topPad - bottomPad);
+        final fitSize = _computeAdaptivePageFontSize(
+          ayahs: ayahs,
+          width: math.min(constraints.maxWidth - 32, 660),
+          height: usableHeight,
+        );
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 660),
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(16, topPad, 16, bottomPad),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: usableHeight),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _buildFullPageContent(c, ayahs, fontSize: fitSize),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                          decoration: BoxDecoration(color: c.surfaceGold, borderRadius: BorderRadius.circular(999)),
+                          child: Text(
+                            TajweedParser.toArabicDigits(pageNum),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.accentGold),
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
-  /// Computes a generous, screen-filling adaptive font size so the full Mushaf page
-  /// fills the phone/tablet viewport cleanly by default while honoring user zoom (`أ+`).
+  /// Computes a screen-filling adaptive font size so the full Mushaf page fits
+  /// cleanly on any phone/tablet with ZERO unnecessary scrolling at default zoom.
   double _computeAdaptivePageFontSize({
     required List<AyahModel> ayahs,
     required double width,
@@ -1069,13 +1067,12 @@ class _MushafScreenState extends State<MushafScreen> {
   }) {
     final totalChars = ayahs.fold<int>(0, (acc, a) => acc + TajweedParser.stripTags(a.rawTajweedText).length + 6);
     final surahHeaders = ayahs.where((a) => a.numberInSurah == 1).length;
-    final usableHeight = math.max(260.0, height - 34.0 - (surahHeaders * 88.0));
+    final usableHeight = math.max(220.0, height - 34.0 - (surahHeaders * 94.0));
     final area = math.max(1.0, width * usableHeight);
     final chars = math.max(95, totalChars);
-    // Tuned density factor for local Amiri font so pages naturally fill the screen edge-to-edge
-    final baseFit = math.sqrt(area / (chars * 0.86)).clamp(19.0, 32.0);
+    final baseFit = math.sqrt(area / (chars * 1.02)).clamp(17.5, 30.0);
     final userScale = (widget.state.fontSize / 24.0).clamp(0.82, 1.45);
-    return (baseFit * userScale).clamp(18.0, 40.0);
+    return (baseFit * userScale).clamp(17.0, 38.0);
   }
 
   Widget _buildTabletDoubleSpread(TumaColors c, int rightPageNum) {
@@ -1316,6 +1313,9 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   Widget _circleBtn(TumaColors c, IconData icon, VoidCallback onTap, {Color? bg, Color? iconColor, double size = 38, String? tooltip}) {
+    final resolvedBg = bg == Colors.transparent
+        ? Colors.transparent
+        : (bg ?? c.surface).withValues(alpha: 0.96);
     final btn = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(999),
@@ -1324,9 +1324,9 @@ class _MushafScreenState extends State<MushafScreen> {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: (bg ?? c.surface).withValues(alpha: 0.96),
+          color: resolvedBg,
           shape: BoxShape.circle,
-          border: Border.all(color: c.borderSubtle),
+          border: bg == Colors.transparent ? null : Border.all(color: c.borderSubtle),
         ),
         child: Icon(icon, size: 19, color: iconColor ?? c.textPrimary),
       ),
