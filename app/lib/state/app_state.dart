@@ -54,7 +54,8 @@ class AppState extends ChangeNotifier {
   double fontSize = 24.0;
   bool tajweedEnabled = true;
   String reciterId = 'husary_muallim';
-  int repeatCount = 3;
+  int repeatCount = 0; // 0 = continuous recitation (no repeat); 3 in Kids mode
+  bool repeatPromptShown = false;
   int lastPage = 604; // Starts on Al-Ikhlas / Juz Amma or page 1
   List<int> bookmarkedPages = [1, 293, 562];
 
@@ -92,7 +93,8 @@ class AppState extends ChangeNotifier {
     fontSize = _prefs.getDouble('fontSize') ?? 24.0;
     tajweedEnabled = _prefs.getBool('tajweedEnabled') ?? true;
     reciterId = _prefs.getString('reciterId') ?? 'husary_muallim';
-    repeatCount = _prefs.getInt('repeatCount') ?? 3;
+    repeatCount = _prefs.getInt('repeatCount') ?? (persona == PersonaMode.kids ? 3 : 0);
+    repeatPromptShown = _prefs.getBool('repeatPromptShown') ?? false;
     lastPage = _prefs.getInt('lastPage') ?? 562;
     autoAdvance = _prefs.getBool('autoAdvance') ?? true;
     kidsPoints = _prefs.getInt('kidsPoints') ?? 65;
@@ -171,8 +173,10 @@ class AppState extends ChangeNotifier {
       mushafViewMode = MushafViewMode.verseByVerse;
       fontSize = 32.0;
       tajweedEnabled = true;
+      repeatCount = 0;
     } else {
       fontSize = 24.0;
+      repeatCount = 0;
     }
     _prefs.setInt('mushafViewMode', mushafViewMode.index);
     _prefs.setDouble('fontSize', fontSize);
@@ -215,6 +219,12 @@ class AppState extends ChangeNotifier {
   void setRepeatCount(int count) {
     repeatCount = count;
     _prefs.setInt('repeatCount', count);
+    notifyListeners();
+  }
+
+  void markRepeatPromptShown() {
+    repeatPromptShown = true;
+    _prefs.setBool('repeatPromptShown', true);
     notifyListeners();
   }
 

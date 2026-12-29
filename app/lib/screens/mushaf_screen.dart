@@ -60,6 +60,83 @@ class _MushafScreenState extends State<MushafScreen> {
     super.dispose();
   }
 
+  Future<void> _startPlaybackWithFirstTimeCheck(AyahModel ayah) async {
+    if (!widget.state.repeatPromptShown && widget.state.persona != PersonaMode.kids) {
+      await _showFirstTimeRepeatPrompt(ayah);
+      return;
+    }
+    _playAyah(ayah);
+  }
+
+  Future<void> _showFirstTimeRepeatPrompt(AyahModel ayah) async {
+    final c = TumaColors.of(context);
+    final ar = widget.state.isAr;
+
+    final chosen = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99)))),
+            const SizedBox(height: 14),
+            Text(
+              ar ? 'كيف تفضّل الاستماع للشيخ؟' : 'How would you like to listen?',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              ar ? 'سيحفظ التطبيق اختيارك دائماً ويمكنك تغييره من الإعدادات في أي وقت.' : 'Saved automatically — you can change this anytime in settings.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            ...[
+              (0, ar ? 'تلاوة متصلة (بدون تكرار)' : 'Continuous Recitation (No Repeat)', ar ? 'الافتراضي' : 'Default'),
+              (1, ar ? 'تكرار مرة واحدة للترديد (١×)' : 'Repeat 1× for Practice', ar ? 'مهلة للترديد' : 'Repeat pause'),
+              (3, ar ? 'تكرار ٣ مرات للحفظ (٣×)' : 'Repeat 3× for Memorization', ar ? 'ممتاز للحفظ' : 'Great for Hifz'),
+              (5, ar ? 'تكرار ٥ مرات للتثبيت (٥×)' : 'Repeat 5× for Mastery', ar ? 'تثبيت عميق' : 'Deep review'),
+            ].map((opt) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    onTap: () => Navigator.pop(ctx, opt.$1),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                      decoration: BoxDecoration(
+                        color: opt.$1 == 0 ? c.surfaceEmerald : c.canvas,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: opt.$1 == 0 ? c.primary : c.borderSubtle, width: opt.$1 == 0 ? 1.6 : 1),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(opt.$2, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: opt.$1 == 0 ? c.primary : c.textPrimary)),
+                          Text(opt.$3, style: TextStyle(fontSize: 11.5, color: c.accentGold, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                  ),
+                )),
+          ],
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+    widget.state.markRepeatPromptShown();
+    if (chosen != null) {
+      widget.state.setRepeatCount(chosen);
+      setState(() => _repeatModeEnabled = chosen > 0);
+      _playAyah(ayah);
+    }
+  }
+
   Future<void> _playAyah(AyahModel ayah, {int repeatStep = 1}) async {
     _repeatTimer?.cancel();
     final reciter = ReciterModel.byId(widget.state.reciterId);
@@ -106,7 +183,9 @@ class _MushafScreenState extends State<MushafScreen> {
     }
     final currentAyah = pageAyahs[idx];
 
-    if (_repeatModeEnabled) {
+    final effectiveRepeat = _repeatModeEnabled ? widget.state.repeatCount : 0;
+
+    if (effectiveRepeat > 0) {
       // Give the user a calm pause ("Your Turn — Repeat Ayah") before next repeat or next ayah!
       setState(() => _isRepeatPause = true);
       if (widget.state.persona == PersonaMode.kids) {
@@ -114,7 +193,7 @@ class _MushafScreenState extends State<MushafScreen> {
       }
       _repeatTimer = Timer(const Duration(seconds: 4), () {
         if (!mounted || !_isPlaying) return;
-        if (_currentRepeatStep < widget.state.repeatCount) {
+        if (_currentRepeatStep < effectiveRepeat) {
           _playAyah(currentAyah, repeatStep: _currentRepeatStep + 1);
         } else if (idx + 1 < pageAyahs.length) {
           _playAyah(pageAyahs[idx + 1], repeatStep: 1);
@@ -129,6 +208,10 @@ class _MushafScreenState extends State<MushafScreen> {
     } else {
       if (idx + 1 < pageAyahs.length) {
         _playAyah(pageAyahs[idx + 1], repeatStep: 1);
+      } else if (_currentPage < 604) {
+        _jumpToPage(_currentPage + 1);
+        final nextAyahs = QuranRepository.instance.ayahsForPage(_currentPage);
+        if (nextAyahs.isNotEmpty) _playAyah(nextAyahs.first, repeatStep: 1);
       } else {
         _stopAudio();
       }
@@ -542,13 +625,16 @@ class _MushafScreenState extends State<MushafScreen> {
                 ReciterSelectorTile(state: widget.state),
                 const SizedBox(height: 10),
                 Row(
-                  children: [1, 3, 5].map((cnt) {
+                  children: [0, 1, 3, 5].map((cnt) {
                     final sel = widget.state.repeatCount == cnt;
                     return Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
                         child: InkWell(
-                          onTap: () => widget.state.setRepeatCount(cnt),
+                          onTap: () {
+                            widget.state.setRepeatCount(cnt);
+                            setState(() => _repeatModeEnabled = cnt > 0);
+                          },
                           borderRadius: BorderRadius.circular(14),
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 11),
@@ -558,7 +644,9 @@ class _MushafScreenState extends State<MushafScreen> {
                               border: Border.all(color: sel ? c.accentGold : c.borderSubtle, width: sel ? 1.6 : 1),
                             ),
                             child: Text(
-                              ar ? 'تكرار ${TajweedParser.toArabicDigits(cnt)}×' : 'Repeat $cnt×',
+                              cnt == 0
+                                  ? (ar ? 'بدون' : 'Off')
+                                  : (ar ? '${TajweedParser.toArabicDigits(cnt)}×' : '$cnt×'),
                               textAlign: TextAlign.center,
                               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: sel ? c.primary : c.textSecondary),
                             ),
@@ -706,10 +794,10 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             ),
 
-            // Whisper-quiet compact Audio/Repeat Pill (moves neatly to the side with the Liquid Glass Dock, never blocks verses!)
+            // Whisper-quiet compact Audio/Repeat Pill (floats cleanly ABOVE the expanded or collapsed Liquid Glass Dock!)
             if (_isPlaying && _showChrome)
               Positioned(
-                bottom: _dockCollapsed ? 76 : 74,
+                bottom: _dockCollapsed ? 76 : 86,
                 left: 16,
                 right: 16,
                 child: Align(
@@ -722,7 +810,7 @@ class _MushafScreenState extends State<MushafScreen> {
                         duration: const Duration(milliseconds: 220),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                         decoration: BoxDecoration(
-                          color: (_isRepeatPause ? c.surfaceGold : c.surface).withValues(alpha: 0.84),
+                          color: (_isRepeatPause ? c.surfaceGold : c.surface).withValues(alpha: 0.88),
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
                             color: (_isRepeatPause ? c.accentGold : c.primary).withValues(alpha: 0.4),
@@ -739,13 +827,15 @@ class _MushafScreenState extends State<MushafScreen> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              _isRepeatPause
-                                  ? (ar
-                                      ? 'ردّد الآية • ${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
-                                      : 'Repeat • $_currentRepeatStep/${widget.state.repeatCount}')
-                                  : (ar
-                                      ? '${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
-                                      : '$_currentRepeatStep/${widget.state.repeatCount}'),
+                              widget.state.repeatCount == 0
+                                  ? (ar ? 'جاري التلاوة' : 'Reciting')
+                                  : (_isRepeatPause
+                                      ? (ar
+                                          ? 'ردّد الآية • ${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
+                                          : 'Repeat • $_currentRepeatStep/${widget.state.repeatCount}')
+                                      : (ar
+                                          ? '${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
+                                          : '$_currentRepeatStep/${widget.state.repeatCount}')),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
@@ -878,7 +968,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                             if (_isPlaying) {
                                               _stopAudio();
                                             } else if (pageAyahs.isNotEmpty) {
-                                              _playAyah(pageAyahs.first);
+                                              _startPlaybackWithFirstTimeCheck(pageAyahs.first);
                                             }
                                           },
                                           child: Container(
@@ -964,7 +1054,7 @@ class _MushafScreenState extends State<MushafScreen> {
             children: [
               if (a.numberInSurah == 1) _surahOrnamentBanner(c, a),
               InkWell(
-                onTap: () => _playAyah(a),
+                onTap: () => _startPlaybackWithFirstTimeCheck(a),
                 borderRadius: BorderRadius.circular(18),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 220),
@@ -1177,7 +1267,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
       for (final a in copy) {
         final isAct = a.globalNumber == _activeAyahGlobal;
-        final recognizer = TapGestureRecognizer()..onTap = () => _playAyah(a);
+        final recognizer = TapGestureRecognizer()..onTap = () => _startPlaybackWithFirstTimeCheck(a);
         _recognizers.add(recognizer);
 
         if (isAct) highlightStart = cursor;
