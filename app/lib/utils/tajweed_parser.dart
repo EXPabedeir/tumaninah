@@ -80,6 +80,15 @@ class TajweedParser {
     return spans;
   }
 
+  /// Strips Quranic Uthmani harakat & small-high marks so UI Surah titles
+  /// render cleanly in Cairo (e.g. `سُورَةُ ٱلۡمُلۡكِ` -> `سورة الملك`).
+  static String cleanArabicTitle(String raw) {
+    return raw
+        .replaceAll('ٱ', 'ا')
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]'), '')
+        .trim();
+  }
+
   /// Converts standard digits into Arabic-Indic digits for authentic Mushaf feel.
   static String toArabicDigits(int number) {
     const map = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];

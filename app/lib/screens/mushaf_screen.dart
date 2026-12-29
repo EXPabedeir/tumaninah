@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/quran_models.dart';
 import '../services/quran_repository.dart';
 import '../state/app_state.dart';
@@ -262,7 +261,10 @@ class _MushafScreenState extends State<MushafScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(ar ? s.nameAr : '${s.nameEn} (${s.nameAr})', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
+                                      Text(
+                                        ar ? TajweedParser.cleanArabicTitle(s.nameAr) : '${s.nameEn} (${TajweedParser.cleanArabicTitle(s.nameAr)})',
+                                        style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary),
+                                      ),
                                       Text(
                                         ar
                                             ? '${s.revelationType == 'Meccan' ? 'مكية' : 'مدنية'} • ${TajweedParser.toArabicDigits(s.ayahs.length)} آية'
@@ -527,8 +529,10 @@ class _MushafScreenState extends State<MushafScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    firstAyah != null ? (ar ? firstAyah.surahNameAr : firstAyah.surahNameEn) : (ar ? 'المصحف' : 'Mushaf'),
-                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                    firstAyah != null
+                                        ? (ar ? TajweedParser.cleanArabicTitle(firstAyah.surahNameAr) : firstAyah.surahNameEn)
+                                        : (ar ? 'المصحف' : 'Mushaf'),
+                                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textPrimary),
                                   ),
                                   Text(
                                     firstAyah != null
@@ -785,7 +789,8 @@ class _MushafScreenState extends State<MushafScreen> {
                               a.rawTajweedText,
                               colors: c,
                               tajweedEnabled: widget.state.tajweedEnabled,
-                              baseStyle: GoogleFonts.amiri(
+                              baseStyle: TextStyle(
+                                fontFamily: 'Amiri',
                                 fontSize: widget.state.fontSize,
                                 height: 1.95,
                                 color: c.textPrimary,
@@ -793,7 +798,8 @@ class _MushafScreenState extends State<MushafScreen> {
                             ),
                             TextSpan(
                               text: '  ﴿${TajweedParser.toArabicDigits(a.numberInSurah)}﴾',
-                              style: GoogleFonts.amiri(
+                              style: TextStyle(
+                                fontFamily: 'Amiri',
                                 fontSize: widget.state.fontSize * 0.85,
                                 color: c.accentGold,
                                 fontWeight: FontWeight.bold,
@@ -867,8 +873,8 @@ class _MushafScreenState extends State<MushafScreen> {
     );
   }
 
-  /// Computes a balanced, adaptive font size so the full Mushaf page fits comfortably
-  /// on any phone, tablet, or desktop window while still honoring user font zoom (`أ+`).
+  /// Computes a generous, screen-filling adaptive font size so the full Mushaf page
+  /// fills the phone/tablet viewport cleanly by default while honoring user zoom (`أ+`).
   double _computeAdaptivePageFontSize({
     required List<AyahModel> ayahs,
     required double width,
@@ -876,14 +882,13 @@ class _MushafScreenState extends State<MushafScreen> {
   }) {
     final totalChars = ayahs.fold<int>(0, (acc, a) => acc + TajweedParser.stripTags(a.rawTajweedText).length + 6);
     final surahHeaders = ayahs.where((a) => a.numberInSurah == 1).length;
-    final usableHeight = math.max(220.0, height - 38.0 - (surahHeaders * 84.0));
+    final usableHeight = math.max(260.0, height - 34.0 - (surahHeaders * 88.0));
     final area = math.max(1.0, width * usableHeight);
-    final chars = math.max(120, totalChars);
-    // Empirical density factor for Amiri Arabic script with 1.85 line height
-    final baseFit = math.sqrt(area / (chars * 1.18)).clamp(15.5, 29.0);
-    // Respect user's font-size slider as a gentle multiplier around default 24px
-    final userScale = (widget.state.fontSize / 24.0).clamp(0.80, 1.45);
-    return (baseFit * userScale).clamp(15.0, 38.0);
+    final chars = math.max(95, totalChars);
+    // Tuned density factor for local Amiri font so pages naturally fill the screen edge-to-edge
+    final baseFit = math.sqrt(area / (chars * 0.86)).clamp(19.0, 32.0);
+    final userScale = (widget.state.fontSize / 24.0).clamp(0.82, 1.45);
+    return (baseFit * userScale).clamp(18.0, 40.0);
   }
 
   Widget _buildTabletDoubleSpread(TumaColors c, int rightPageNum) {
@@ -969,21 +974,23 @@ class _MushafScreenState extends State<MushafScreen> {
       currentBuffer.clear();
 
       final spans = <InlineSpan>[];
+      int cursor = 0;
+      int? highlightStart;
+      int? highlightEnd;
+
       for (final a in copy) {
         final isAct = a.globalNumber == _activeAyahGlobal;
         final recognizer = TapGestureRecognizer()..onTap = () => _playAyah(a);
         _recognizers.add(recognizer);
 
-        final bgHighlight = isAct
-            ? (_isRepeatPause ? c.accentGold.withValues(alpha: 0.28) : c.primary.withValues(alpha: 0.22))
-            : null;
+        if (isAct) highlightStart = cursor;
 
-        final baseStyle = GoogleFonts.amiri(
+        final baseStyle = TextStyle(
+          fontFamily: 'Amiri',
           fontSize: fontSize,
-          height: 1.88,
+          height: 1.92,
           color: c.textPrimary,
           fontWeight: isAct ? FontWeight.bold : FontWeight.normal,
-          backgroundColor: bgHighlight,
         );
 
         final parsed = TajweedParser.parse(
@@ -994,31 +1001,56 @@ class _MushafScreenState extends State<MushafScreen> {
         );
 
         for (final sp in parsed) {
+          final txt = sp.text ?? '';
+          cursor += txt.length;
           spans.add(TextSpan(
-            text: sp.text,
+            text: txt,
             style: sp.style,
             recognizer: recognizer,
           ));
         }
 
+        final marker = ' ﴿${TajweedParser.toArabicDigits(a.numberInSurah)}﴾ ';
+        cursor += marker.length;
         spans.add(TextSpan(
-          text: ' ﴿${TajweedParser.toArabicDigits(a.numberInSurah)}﴾ ',
-          style: GoogleFonts.amiri(
+          text: marker,
+          style: TextStyle(
+            fontFamily: 'Amiri',
             fontSize: fontSize * 0.82,
-            height: 1.88,
+            height: 1.92,
             color: c.accentGold,
             fontWeight: FontWeight.bold,
-            backgroundColor: bgHighlight,
           ),
           recognizer: recognizer,
         ));
+
+        if (isAct) highlightEnd = cursor;
       }
 
+      final fullSpan = TextSpan(children: spans);
+      final highlightColor = _isRepeatPause
+          ? c.accentGold.withValues(alpha: 0.24)
+          : c.primary.withValues(alpha: 0.16);
+      final borderColor = _isRepeatPause
+          ? c.accentGold.withValues(alpha: 0.65)
+          : c.primary.withValues(alpha: 0.35);
+
       widgets.add(
-        Text.rich(
-          TextSpan(children: spans),
-          textAlign: TextAlign.justify,
-          textDirection: TextDirection.rtl,
+        CustomPaint(
+          painter: (highlightStart != null && highlightEnd != null)
+              ? _RoundedAyahHighlightPainter(
+                  textSpan: fullSpan,
+                  startOffset: highlightStart,
+                  endOffset: highlightEnd,
+                  fillColor: highlightColor,
+                  borderColor: borderColor,
+                )
+              : null,
+          child: Text.rich(
+            fullSpan,
+            textAlign: TextAlign.justify,
+            textDirection: TextDirection.rtl,
+          ),
         ),
       );
     }
@@ -1048,9 +1080,9 @@ class _MushafScreenState extends State<MushafScreen> {
               border: Border.all(color: c.accentGold, width: 1.3),
             ),
             child: Text(
-              '❖   ${a.surahNameAr}   ❖',
+              '❖   ${TajweedParser.cleanArabicTitle(a.surahNameAr)}   ❖',
               textAlign: TextAlign.center,
-              style: GoogleFonts.amiri(fontSize: 20, fontWeight: FontWeight.bold, color: c.accentGold),
+              style: TextStyle(fontFamily: 'Amiri', fontSize: 22, fontWeight: FontWeight.bold, color: c.accentGold),
             ),
           ),
           if (a.surahNumber != 1 && a.surahNumber != 9)
@@ -1059,7 +1091,7 @@ class _MushafScreenState extends State<MushafScreen> {
               child: Text(
                 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.amiri(fontSize: 20, fontWeight: FontWeight.bold, color: c.primary),
+                style: TextStyle(fontFamily: 'Amiri', fontSize: 21, fontWeight: FontWeight.bold, color: c.primary),
               ),
             ),
         ],
@@ -1114,4 +1146,80 @@ class _MushafScreenState extends State<MushafScreen> {
     );
     return tooltip != null ? Tooltip(message: tooltip, child: btn) : btn;
   }
+}
+
+/// Paints smooth, modern, rounded highlight pills behind each line of the active Ayah
+/// without breaking justified inline Mushaf flow or showing jagged rectangular edges.
+class _RoundedAyahHighlightPainter extends CustomPainter {
+  final TextSpan textSpan;
+  final int startOffset;
+  final int endOffset;
+  final Color fillColor;
+  final Color borderColor;
+
+  _RoundedAyahHighlightPainter({
+    required this.textSpan,
+    required this.startOffset,
+    required this.endOffset,
+    required this.fillColor,
+    required this.borderColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tp = TextPainter(
+      text: textSpan,
+      textAlign: TextAlign.justify,
+      textDirection: TextDirection.rtl,
+    )..layout(minWidth: size.width, maxWidth: size.width);
+
+    final boxes = tp.getBoxesForSelection(
+      TextSelection(baseOffset: startOffset, extentOffset: endOffset),
+    );
+    if (boxes.isEmpty) return;
+
+    // Merge multiple boxes on the same horizontal line into one clean pill per line
+    final mergedLines = <Rect>[];
+    for (final box in boxes) {
+      final r = box.toRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      if (mergedLines.isNotEmpty && (mergedLines.last.top - r.top).abs() < r.height * 0.45) {
+        final prev = mergedLines.removeLast();
+        mergedLines.add(Rect.fromLTRB(
+          math.min(prev.left, r.left),
+          math.min(prev.top, r.top),
+          math.max(prev.right, r.right),
+          math.max(prev.bottom, r.bottom),
+        ));
+      } else {
+        mergedLines.add(r);
+      }
+    }
+
+    final fillPaint = Paint()..color = fillColor;
+    final strokePaint = Paint()
+      ..color = borderColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    for (final lineRect in mergedLines) {
+      // Slightly trim vertical excess from tall Arabic line-height and add soft horizontal breathing room
+      final padded = Rect.fromLTRB(
+        (lineRect.left - 5).clamp(0.0, size.width),
+        lineRect.top + 3,
+        (lineRect.right + 5).clamp(0.0, size.width),
+        lineRect.bottom - 3,
+      );
+      final rrect = RRect.fromRectAndRadius(padded, const Radius.circular(11));
+      canvas.drawRRect(rrect, fillPaint);
+      canvas.drawRRect(rrect, strokePaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RoundedAyahHighlightPainter old) =>
+      old.startOffset != startOffset ||
+      old.endOffset != endOffset ||
+      old.fillColor != fillColor ||
+      old.textSpan != textSpan;
 }

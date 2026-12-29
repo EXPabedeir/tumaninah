@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Exact semantic color tokens matching our Tuma'ninah Figma Design System.
 class TumaColors {
@@ -112,19 +111,17 @@ class TumaTheme {
   static ThemeData build(Brightness brightness) {
     final c = brightness == Brightness.dark ? TumaColors.dark : TumaColors.light;
     final rawBase = brightness == Brightness.dark ? ThemeData.dark().textTheme : ThemeData.light().textTheme;
-    // Crisp Cairo for UI & English/Arabic readability + El Messiri for refined Islamic-modern headings!
-    final cairoText = GoogleFonts.cairoTextTheme(rawBase).apply(bodyColor: c.textPrimary, displayColor: c.textPrimary);
-    final baseText = cairoText.copyWith(
-      displayLarge: GoogleFonts.elMessiri(textStyle: cairoText.displayLarge, fontWeight: FontWeight.bold),
-      displayMedium: GoogleFonts.elMessiri(textStyle: cairoText.displayMedium, fontWeight: FontWeight.bold),
-      headlineLarge: GoogleFonts.elMessiri(textStyle: cairoText.headlineLarge, fontWeight: FontWeight.bold),
-      headlineMedium: GoogleFonts.elMessiri(textStyle: cairoText.headlineMedium, fontWeight: FontWeight.bold),
-      titleLarge: GoogleFonts.elMessiri(textStyle: cairoText.titleLarge, fontWeight: FontWeight.bold),
+    // 100% locally bundled Cairo font — instant 0ms rendering offline, crisp in Arabic & English!
+    final baseText = rawBase.apply(
+      fontFamily: 'Cairo',
+      bodyColor: c.textPrimary,
+      displayColor: c.textPrimary,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: 'Cairo',
       scaffoldBackgroundColor: c.canvas,
       colorScheme: ColorScheme(
         brightness: brightness,
