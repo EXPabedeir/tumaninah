@@ -794,13 +794,17 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             ),
 
-            // Whisper-quiet compact Audio/Repeat Pill (floats cleanly ABOVE the expanded or collapsed Liquid Glass Dock!)
+            // Whisper-quiet compact Audio/Repeat Pill (glides smoothly in sync with the Liquid Glass Dock!)
             if (_isPlaying && _showChrome)
-              Positioned(
-                bottom: _dockCollapsed ? 76 : 86,
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 340),
+                curve: Curves.easeOutCubic,
+                bottom: _dockCollapsed ? 76 : 88,
                 left: 16,
                 right: 16,
-                child: Align(
+                child: AnimatedAlign(
+                  duration: const Duration(milliseconds: 340),
+                  curve: Curves.easeOutCubic,
                   alignment: _dockCollapsed ? AlignmentDirectional.bottomEnd : Alignment.bottomCenter,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(999),
@@ -870,7 +874,8 @@ class _MushafScreenState extends State<MushafScreen> {
                 ),
               ),
 
-            // iOS 27 "Liquid Glass" Collapsible Floating Bottom Dock!
+            // iOS 27 "Liquid Glass" Smooth Morphing Floating Bottom Dock!
+            // Glides & morphs simultaneously as one continuous glass surface (zero jump!).
             Positioned(
               bottom: 14,
               left: 16,
@@ -880,149 +885,144 @@ class _MushafScreenState extends State<MushafScreen> {
                 child: AnimatedOpacity(
                   opacity: _showChrome ? 1.0 : 0.0,
                   duration: const Duration(milliseconds: 220),
-                  child: Align(
+                  child: AnimatedAlign(
+                    duration: const Duration(milliseconds: 340),
+                    curve: Curves.easeOutCubic,
                     alignment: _dockCollapsed ? AlignmentDirectional.bottomEnd : Alignment.bottomCenter,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 280),
-                      switchInCurve: Curves.easeOutBack,
-                      switchOutCurve: Curves.easeInCubic,
-                      child: _dockCollapsed
-                          ? ClipOval(
-                              key: const ValueKey('glass_orb'),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                                child: TumaPressable(
-                                  onTap: () => setState(() => _dockCollapsed = false),
-                                  child: Container(
-                                    width: 54,
-                                    height: 54,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: c.surface.withValues(alpha: 0.72),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: c.accentGold.withValues(alpha: 0.55), width: 1.5),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(alpha: 0.14),
-                                          blurRadius: 20,
-                                          offset: const Offset(0, 6),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 340),
+                          curve: Curves.easeOutCubic,
+                          padding: _dockCollapsed
+                              ? EdgeInsets.zero
+                              : const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: c.surface.withValues(alpha: _dockCollapsed ? 0.74 : 0.78),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: c.accentGold.withValues(alpha: _dockCollapsed ? 0.55 : 0.35),
+                              width: _dockCollapsed ? 1.5 : 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: _dockCollapsed ? 0.14 : 0.12),
+                                blurRadius: _dockCollapsed ? 20 : 24,
+                                offset: const Offset(0, 7),
+                              ),
+                            ],
+                          ),
+                          child: AnimatedSize(
+                            duration: const Duration(milliseconds: 340),
+                            curve: Curves.easeOutCubic,
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: _dockCollapsed
+                                ? TumaPressable(
+                                    onTap: () => setState(() => _dockCollapsed = false),
+                                    child: SizedBox(
+                                      width: 54,
+                                      height: 54,
+                                      child: Center(
+                                        child: Icon(
+                                          _isPlaying ? Icons.graphic_eq_rounded : Icons.tune_rounded,
+                                          color: c.primary,
+                                          size: 24,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _circleBtn(
+                                          c,
+                                          Icons.auto_awesome_rounded,
+                                          () => widget.state.setTajweedEnabled(!widget.state.tajweedEnabled),
+                                          bg: widget.state.tajweedEnabled ? c.surfaceGold : Colors.transparent,
+                                          iconColor: widget.state.tajweedEnabled ? c.accentGold : c.textSecondary,
+                                          size: 40,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        _circleBtn(
+                                          c,
+                                          Icons.repeat_rounded,
+                                          () => setState(() => _repeatModeEnabled = !_repeatModeEnabled),
+                                          bg: _repeatModeEnabled ? c.surfaceEmerald : Colors.transparent,
+                                          iconColor: _repeatModeEnabled ? c.primary : c.textSecondary,
+                                          size: 40,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        // Primary Play / Stop Button with Breathing Aura
+                                        TumaBreathingRing(
+                                          active: _isPlaying,
+                                          glowColor: _isRepeatPause ? c.accentGold : c.primary,
+                                          padding: 3,
+                                          child: TumaPressable(
+                                            onTap: () {
+                                              if (_isPlaying) {
+                                                _stopAudio();
+                                              } else if (pageAyahs.isNotEmpty) {
+                                                _startPlaybackWithFirstTimeCheck(pageAyahs.first);
+                                              }
+                                            },
+                                            child: Container(
+                                              width: 48,
+                                              height: 48,
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: _isPlaying ? c.danger : c.primary,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: Icon(_isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded, color: c.textOnPrimary, size: 24),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        // Quick Font Increase A+
+                                        TumaPressable(
+                                          onTap: () => widget.state.setFontSize(widget.state.fontSize >= 34 ? 20 : widget.state.fontSize + 4),
+                                          child: Container(
+                                            width: 40,
+                                            height: 40,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: c.surfaceSubtle.withValues(alpha: 0.7),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Text('أ+', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c.primary)),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        _circleBtn(
+                                          c,
+                                          widget.state.mushafViewMode == MushafViewMode.fullPage ? Icons.view_agenda_outlined : Icons.menu_book_rounded,
+                                          () => widget.state.setMushafViewMode(
+                                            widget.state.mushafViewMode == MushafViewMode.fullPage ? MushafViewMode.verseByVerse : MushafViewMode.fullPage,
+                                          ),
+                                          bg: Colors.transparent,
+                                          size: 40,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        // Collapse Glass Pill -> Single Floating Glass Orb!
+                                        _circleBtn(
+                                          c,
+                                          Icons.keyboard_arrow_down_rounded,
+                                          () => setState(() => _dockCollapsed = true),
+                                          bg: c.surfaceSubtle.withValues(alpha: 0.6),
+                                          iconColor: c.textSecondary,
+                                          size: 36,
                                         ),
                                       ],
                                     ),
-                                    child: Icon(
-                                      _isPlaying ? Icons.graphic_eq_rounded : Icons.tune_rounded,
-                                      color: c.primary,
-                                      size: 24,
-                                    ),
                                   ),
-                                ),
-                              ),
-                            )
-                          : ClipRRect(
-                              key: const ValueKey('glass_pill'),
-                              borderRadius: BorderRadius.circular(999),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                                  decoration: BoxDecoration(
-                                    color: c.surface.withValues(alpha: 0.76),
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(color: c.accentGold.withValues(alpha: 0.35), width: 1.2),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.12),
-                                        blurRadius: 24,
-                                        offset: const Offset(0, 8),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _circleBtn(
-                                        c,
-                                        Icons.auto_awesome_rounded,
-                                        () => widget.state.setTajweedEnabled(!widget.state.tajweedEnabled),
-                                        bg: widget.state.tajweedEnabled ? c.surfaceGold : Colors.transparent,
-                                        iconColor: widget.state.tajweedEnabled ? c.accentGold : c.textSecondary,
-                                        size: 40,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      _circleBtn(
-                                        c,
-                                        Icons.repeat_rounded,
-                                        () => setState(() => _repeatModeEnabled = !_repeatModeEnabled),
-                                        bg: _repeatModeEnabled ? c.surfaceEmerald : Colors.transparent,
-                                        iconColor: _repeatModeEnabled ? c.primary : c.textSecondary,
-                                        size: 40,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      // Primary Play / Stop Button with Breathing Aura
-                                      TumaBreathingRing(
-                                        active: _isPlaying,
-                                        glowColor: _isRepeatPause ? c.accentGold : c.primary,
-                                        padding: 3,
-                                        child: TumaPressable(
-                                          onTap: () {
-                                            if (_isPlaying) {
-                                              _stopAudio();
-                                            } else if (pageAyahs.isNotEmpty) {
-                                              _startPlaybackWithFirstTimeCheck(pageAyahs.first);
-                                            }
-                                          },
-                                          child: Container(
-                                            width: 48,
-                                            height: 48,
-                                            alignment: Alignment.center,
-                                            decoration: BoxDecoration(
-                                              color: _isPlaying ? c.danger : c.primary,
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: Icon(_isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded, color: c.textOnPrimary, size: 24),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      // Quick Font Increase A+
-                                      TumaPressable(
-                                        onTap: () => widget.state.setFontSize(widget.state.fontSize >= 34 ? 20 : widget.state.fontSize + 4),
-                                        child: Container(
-                                          width: 40,
-                                          height: 40,
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            color: c.surfaceSubtle.withValues(alpha: 0.7),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Text('أ+', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c.primary)),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      _circleBtn(
-                                        c,
-                                        widget.state.mushafViewMode == MushafViewMode.fullPage ? Icons.view_agenda_outlined : Icons.menu_book_rounded,
-                                        () => widget.state.setMushafViewMode(
-                                          widget.state.mushafViewMode == MushafViewMode.fullPage ? MushafViewMode.verseByVerse : MushafViewMode.fullPage,
-                                        ),
-                                        bg: Colors.transparent,
-                                        size: 40,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      // Collapse Glass Pill -> Single Floating Glass Orb!
-                                      _circleBtn(
-                                        c,
-                                        Icons.keyboard_arrow_down_rounded,
-                                        () => setState(() => _dockCollapsed = true),
-                                        bg: c.surfaceSubtle.withValues(alpha: 0.6),
-                                        iconColor: c.textSecondary,
-                                        size: 36,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
