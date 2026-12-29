@@ -63,6 +63,7 @@
                 <action android:name="com.tumaninah.tumaninah.ACTION_TASBIH_INCREMENT" />
                 <action android:name="com.tumaninah.tumaninah.ACTION_TASBIH_NEXT" />
                 <action android:name="com.tumaninah.tumaninah.ACTION_TASBIH_RESET" />
+                <action android:name="com.tumaninah.tumaninah.ACTION_TASBIH_SELECT" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

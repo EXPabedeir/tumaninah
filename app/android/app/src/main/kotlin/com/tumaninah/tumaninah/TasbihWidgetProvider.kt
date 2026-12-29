@@ -60,6 +60,14 @@ class TasbihWidgetProvider : AppWidgetProvider() {
                     .apply()
                 updateAllWidgets(context)
             }
+            ACTION_SELECT_INDEX -> {
+                val targetIdx = intent.getIntExtra("idx", 0).coerceIn(0, PHRASES.lastIndex)
+                prefs.edit()
+                    .putInt("tasbihIdx", targetIdx)
+                    .putInt("tasbihCount", 0)
+                    .apply()
+                updateAllWidgets(context)
+            }
         }
     }
 
@@ -67,6 +75,7 @@ class TasbihWidgetProvider : AppWidgetProvider() {
         const val ACTION_INCREMENT = "com.tumaninah.tumaninah.ACTION_TASBIH_INCREMENT"
         const val ACTION_NEXT_DHIKR = "com.tumaninah.tumaninah.ACTION_TASBIH_NEXT"
         const val ACTION_RESET = "com.tumaninah.tumaninah.ACTION_TASBIH_RESET"
+        const val ACTION_SELECT_INDEX = "com.tumaninah.tumaninah.ACTION_TASBIH_SELECT"
 
         private val PHRASES = arrayOf(
             "سبحان الله",
@@ -108,8 +117,13 @@ class TasbihWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tasbih_phrase, PHRASES[idx])
             views.setTextViewText(R.id.tasbih_counter_badge, toArabicDigits(count))
             views.setTextViewText(
+                R.id.tasbih_step_label,
+                "${toArabicDigits(count)} من ٣٣ • ينتقل تلقائياً"
+            )
+            views.setProgressBar(R.id.tasbih_progress, 33, count.coerceIn(0, 33), false)
+            views.setTextViewText(
                 R.id.tasbih_today_total,
-                "اضغط للتسبيح • اليوم: ${toArabicDigits(todayTotal)}"
+                "اليوم: ${toArabicDigits(todayTotal)}"
             )
 
             // Tap center area -> Increment Tasbih directly on Home Screen!
@@ -124,7 +138,7 @@ class TasbihWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.tasbih_tap_area, incPending)
 
-            // Tap "تبديل" -> Cycle to next Dhikr
+            // Tap "التالي" -> Cycle to next Dhikr
             val nextIntent = Intent(context, TasbihWidgetProvider::class.java).apply {
                 action = ACTION_NEXT_DHIKR
             }
@@ -147,6 +161,26 @@ class TasbihWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.tasbih_reset_btn, resetPending)
+
+            // Bottom Quick-Switch Pills (SubhanAllah / Alhamdulillah / Allahu Akbar)
+            val quickButtons = listOf(
+                Pair(R.id.tasbih_quick_1, 0),
+                Pair(R.id.tasbih_quick_2, 1),
+                Pair(R.id.tasbih_quick_3, 2)
+            )
+            for ((viewId, phraseIdx) in quickButtons) {
+                val selIntent = Intent(context, TasbihWidgetProvider::class.java).apply {
+                    action = ACTION_SELECT_INDEX
+                    putExtra("idx", phraseIdx)
+                }
+                val selPending = PendingIntent.getBroadcast(
+                    context,
+                    110 + phraseIdx,
+                    selIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                views.setOnClickPendingIntent(viewId, selPending)
+            }
 
             // Tap title -> Open Adhkar tab directly inside the app!
             val openAppIntent = Intent(context, MainActivity::class.java).apply {
