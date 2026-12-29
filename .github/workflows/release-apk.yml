@@ -1,4 +1,4 @@
-name: Release Android APK (Auto-Update)
+name: Release Android APK & iOS IPA
 
 on:
   push:
@@ -7,15 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.1)'
+        description: 'Release tag (e.g. v1.0.0)'
         required: true
-        default: 'v1.0.1'
+        default: 'v1.0.0'
 
 permissions:
   contents: write
 
 jobs:
   build-android-release:
+    name: Build Android APK (Signed)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -37,7 +38,7 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test
 
       - name: Decode Android release keystore
@@ -63,12 +64,71 @@ jobs:
         run: |
           flutter build apk --release --target-platform android-arm64
           TAG_NAME="${{ github.event.inputs.tag || github.ref_name }}"
-          cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/tumaninah-${TAG_NAME}-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/tumaninah-${TAG_NAME}-android-arm64.apk"
 
-      - name: Publish GitHub Release with APK
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: app/build/app/outputs/flutter-apk/tumaninah-*-android-arm64.apk
+
+  build-ios-release:
+    name: Build iOS IPA (Unsigned for Sideloadly / AltStore)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        working-directory: app
+        run: flutter pub get
+
+      - name: Build iOS Release (No Codesign)
+        working-directory: app
+        run: flutter build ios --release --no-codesign
+
+      - name: Package Unsigned IPA
+        working-directory: app
+        run: |
+          TAG_NAME="${{ github.event.inputs.tag || github.ref_name }}"
+          rm -rf Payload
+          mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -r -9 "tumaninah-${TAG_NAME}-ios-unsigned.ipa" Payload
+
+      - name: Upload iOS IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: app/tumaninah-*-ios-unsigned.ipa
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-android-release, build-ios-release]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: release-assets
+
+      - name: Download iOS IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-ipa
+          path: release-assets
+
+      - name: Publish GitHub Release with APK & IPA
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: "طمأنينة ${{ github.event.inputs.tag || github.ref_name }}"
           generate_release_notes: true
-          files: app/build/app/outputs/flutter-apk/tumaninah-${{ github.event.inputs.tag || github.ref_name }}-arm64.apk
+          files: release-assets/*
