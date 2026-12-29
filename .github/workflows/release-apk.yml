@@ -41,7 +41,6 @@ jobs:
           flutter test
 
       - name: Decode Android release keystore
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -49,13 +48,15 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > app/android/tumaninah-release.jks
-          cat <<EOF > app/android/key.properties
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > app/android/tumaninah-release.jks
+            cat <<EOF > app/android/key.properties
           storePassword=$KEYSTORE_PASSWORD
           keyPassword=$KEY_PASSWORD
           keyAlias=$KEY_ALIAS
           storeFile=../tumaninah-release.jks
           EOF
+          fi
 
       - name: Build Android Release APK
         working-directory: app
