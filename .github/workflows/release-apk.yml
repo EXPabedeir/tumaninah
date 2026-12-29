@@ -59,18 +59,18 @@ jobs:
           EOF
           fi
 
-      - name: Build Android Release APK
+      - name: Build Android Release APK (Universal: arm64 + armeabi-v7a + x86_64)
         working-directory: app
         run: |
-          flutter build apk --release --target-platform android-arm64 --android-skip-build-dependency-validation
+          flutter build apk --release --android-skip-build-dependency-validation
           TAG_NAME="${{ github.event.inputs.tag || github.ref_name }}"
-          cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/tumaninah-${TAG_NAME}-android-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/tumaninah-${TAG_NAME}-android-universal.apk"
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: app/build/app/outputs/flutter-apk/tumaninah-*-android-arm64.apk
+          path: app/build/app/outputs/flutter-apk/tumaninah-*-android-universal.apk
 
   build-ios-release:
     name: Build iOS IPA (Unsigned for Sideloadly / AltStore)
