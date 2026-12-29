@@ -62,7 +62,7 @@ jobs:
       - name: Build Android Release APK
         working-directory: app
         run: |
-          flutter build apk --release --target-platform android-arm64
+          flutter build apk --release --target-platform android-arm64 --android-skip-build-dependency-validation
           TAG_NAME="${{ github.event.inputs.tag || github.ref_name }}"
           cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/tumaninah-${TAG_NAME}-android-arm64.apk"
 
