@@ -392,18 +392,196 @@ class HomeScreen extends StatelessWidget {
   Widget _buildKidsHome(BuildContext context) {
     final c = TumaColors.of(context);
     final ar = state.isAr;
+    final isLandscape = MediaQuery.orientationOf(context) == Orientation.landscape || MediaQuery.of(context).size.width >= 720;
     final pageAyahs = QuranRepository.instance.ayahsForPage(state.lastPage);
     final surahName = pageAyahs.isNotEmpty
         ? (ar ? TajweedParser.cleanArabicTitle(pageAyahs.first.surahNameAr) : pageAyahs.first.surahNameEn)
         : (ar ? 'سورة الفاتحة' : 'Surah Al-Fatiha');
     final dailyWirdProgress = (state.totalAdhkarToday / 50).clamp(0.0, 1.0);
 
+    final kidsHeroCard = TumaFadeSlide(
+      delayMs: 50,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: c.surfaceEmerald,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: c.primary.withValues(alpha: 0.45), width: 1.5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                KidsHeroIllustration(isBoy: state.childIsBoy, size: isLandscape ? 84 : 96),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _pill(c, ar ? 'المصحف كاملاً • ترديد ٣×' : 'Full Mushaf • 3× Repeat', c.surface, c.primary),
+                      const SizedBox(height: 8),
+                      Text(
+                        ar ? 'اقرأ وردّد وراء الشيخ' : 'Read & Repeat with Sheikh',
+                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: c.textPrimary),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        ar
+                            ? 'توقفت عند: $surahName (ص ${TajweedParser.toArabicDigits(state.lastPage)})'
+                            : 'Continue: $surahName (p. ${state.lastPage})',
+                        style: TextStyle(fontSize: 12, color: c.primary, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: c.primary,
+                foregroundColor: c.textOnPrimary,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              ),
+              onPressed: onOpenMushaf,
+              icon: const Icon(Icons.menu_book_rounded, size: 21),
+              label: Text(ar ? 'افتح المصحف واسمع وردّد 🎙' : 'Open Full Mushaf & Repeat 🎙', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final kidsWirdCard = TumaFadeSlide(
+      delayMs: 110,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: c.accentGold.withValues(alpha: 0.5)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const KidsLanternBadge(size: 48),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(ar ? 'وردي اليومي والأذكار ✨' : 'My Daily Wird & Adhkar ✨', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                      Text(
+                        ar
+                            ? 'سبّحت اليوم ${TajweedParser.toArabicDigits(state.totalAdhkarToday)} مرة • كل أذكار المسلم مفتوحة لك!'
+                            : '${state.totalAdhkarToday} Dhikr today • All Adhkar unlocked!',
+                        style: TextStyle(fontSize: 12, color: c.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: dailyWirdProgress,
+                minHeight: 9,
+                backgroundColor: c.surfaceSubtle,
+                color: c.accentGold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: c.accentGold,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                    ),
+                    onPressed: onOpenAdhkar,
+                    child: Text(ar ? 'ابدأ التسبيح 🌟' : 'Start Adhkar 🌟', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      side: BorderSide(color: c.primary.withValues(alpha: 0.45)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                    ),
+                    onPressed: onOpenMushaf,
+                    child: Text(ar ? 'وردي من القرآن 📖' : 'Quran Wird 📖', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c.primary)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final kidsGiftCard = TumaFadeSlide(
+      delayMs: 170,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => KidsGiftStoreScreen(state: state))),
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: c.surfaceGold,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: c.accentGold.withValues(alpha: 0.45)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(16)),
+                child: const Text('🎁', style: TextStyle(fontSize: 26)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(ar ? 'متجر هدايا البطل' : 'Kids Gift Store', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.primary)),
+                    Text(
+                      ar ? 'بدّل نقاطك بشوكولاتة أو كيكة أو لعبة من ماما وبابا!' : 'Redeem points for chocolate, cake or a toy from parents!',
+                      style: TextStyle(fontSize: 12, color: c.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: c.primary),
+            ],
+          ),
+        ),
+      ),
+    );
+
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
+          constraints: BoxConstraints(maxWidth: isLandscape ? 1100 : 720),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              isLandscape ? 44 : 20,
+              isLandscape ? 10 : 14,
+              20,
+              20,
+            ),
             children: [
               // Playful Greeting + Star Points Pill
               Row(
@@ -416,7 +594,7 @@ class HomeScreen extends StatelessWidget {
                         ar
                             ? (state.childIsBoy ? 'أهلاً يا بطل! 🌟' : 'أهلاً يا بطلة! 🌟')
                             : 'Hello Champion! 🌟',
-                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: c.primary),
+                        style: TextStyle(fontSize: isLandscape ? 21 : 24, fontWeight: FontWeight.bold, color: c.primary),
                       ),
                       Text(
                         ar ? 'هيا نجمع النجوم بحفظ القرآن والذكر' : 'Let’s collect stars with Quran & Dhikr',
@@ -427,184 +605,33 @@ class HomeScreen extends StatelessWidget {
                   _pill(c, ar ? '⭐ ${TajweedParser.toArabicDigits(state.kidsPoints)} نقطة' : '⭐ ${state.kidsPoints} pts', c.surfaceGold, c.accentGold),
                 ],
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: isLandscape ? 12 : 16),
 
-              // Illustrated Kids Hero Card (Open Mushaf — NO restrictions on the child!)
-              TumaFadeSlide(
-                delayMs: 50,
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: c.surfaceEmerald,
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: c.primary.withValues(alpha: 0.45), width: 1.5),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
+              if (isLandscape)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 11, child: kidsHeroCard),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      flex: 10,
+                      child: Column(
                         children: [
-                          KidsHeroIllustration(isBoy: state.childIsBoy, size: 96),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _pill(c, ar ? 'المصحف كاملاً • ترديد ٣×' : 'Full Mushaf • 3× Repeat', c.surface, c.primary),
-                                const SizedBox(height: 8),
-                                Text(
-                                  ar ? 'اقرأ وردّد وراء الشيخ' : 'Read & Repeat with Sheikh',
-                                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: c.textPrimary),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  ar
-                                      ? 'توقفت عند: $surahName (ص ${TajweedParser.toArabicDigits(state.lastPage)})'
-                                      : 'Continue: $surahName (p. ${state.lastPage})',
-                                  style: TextStyle(fontSize: 12, color: c.primary, fontWeight: FontWeight.w600),
-                                ),
-                              ],
-                            ),
-                          ),
+                          kidsWirdCard,
+                          const SizedBox(height: 12),
+                          kidsGiftCard,
                         ],
                       ),
-                      const SizedBox(height: 14),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: c.primary,
-                          foregroundColor: c.textOnPrimary,
-                          padding: const EdgeInsets.symmetric(vertical: 15),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                        ),
-                        onPressed: onOpenMushaf,
-                        icon: const Icon(Icons.menu_book_rounded, size: 21),
-                        label: Text(ar ? 'افتح المصحف واسمع وردّد 🎙' : 'Open Full Mushaf & Repeat 🎙', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold)),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Open Daily Wird & Fun Adhkar Card (with cute Vector Lantern!)
-              TumaFadeSlide(
-                delayMs: 110,
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: c.surface,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: c.accentGold.withValues(alpha: 0.5)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          const KidsLanternBadge(size: 48),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(ar ? 'وردي اليومي والأذكار ✨' : 'My Daily Wird & Adhkar ✨', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                                Text(
-                                  ar
-                                      ? 'سبّحت اليوم ${TajweedParser.toArabicDigits(state.totalAdhkarToday)} مرة • كل أذكار المسلم مفتوحة لك!'
-                                      : '${state.totalAdhkarToday} Dhikr today • All Adhkar unlocked!',
-                                  style: TextStyle(fontSize: 12, color: c.textSecondary),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(99),
-                        child: LinearProgressIndicator(
-                          value: dailyWirdProgress,
-                          minHeight: 9,
-                          backgroundColor: c.surfaceSubtle,
-                          color: c.accentGold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: c.accentGold,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 13),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                              ),
-                              onPressed: onOpenAdhkar,
-                              child: Text(ar ? 'ابدأ التسبيح 🌟' : 'Start Adhkar 🌟', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 13),
-                                side: BorderSide(color: c.primary.withValues(alpha: 0.45)),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                              ),
-                              onPressed: onOpenMushaf,
-                              child: Text(ar ? 'وردي من القرآن 📖' : 'Quran Wird 📖', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c.primary)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Kids Gift Store Card (Parent Rewards!)
-              TumaFadeSlide(
-                delayMs: 170,
-                child: InkWell(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => KidsGiftStoreScreen(state: state))),
-                  borderRadius: BorderRadius.circular(22),
-                  child: Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: c.surfaceGold,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: c.accentGold.withValues(alpha: 0.45)),
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(16)),
-                          child: const Text('🎁', style: TextStyle(fontSize: 26)),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(ar ? 'متجر هدايا البطل' : 'Kids Gift Store', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.primary)),
-                              Text(
-                                ar ? 'بدّل نقاطك بشوكولاتة أو كيكة أو لعبة من ماما وبابا!' : 'Redeem points for chocolate, cake or a toy from parents!',
-                                style: TextStyle(fontSize: 12, color: c.textSecondary),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(Icons.chevron_right_rounded, color: c.primary),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+                  ],
+                )
+              else ...[
+                kidsHeroCard,
+                const SizedBox(height: 14),
+                kidsWirdCard,
+                const SizedBox(height: 14),
+                kidsGiftCard,
+              ],
             ],
           ),
         ),
@@ -615,127 +642,194 @@ class HomeScreen extends StatelessWidget {
   Widget _buildSeniorsHome(BuildContext context) {
     final c = TumaColors.of(context);
     final ar = state.isAr;
+    final isLandscape = MediaQuery.orientationOf(context) == Orientation.landscape || MediaQuery.of(context).size.width >= 720;
+    // Live UI scale driven by the Seniors A- / A+ control so the Home screen itself resizes immediately!
+    final uiScale = (state.fontSize / 32.0).clamp(0.78, 1.32);
+
+    final mushafCard = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: c.primary, width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(ar ? '١. المصحف الشريف' : '1. Holy Quran', style: TextStyle(fontSize: 23 * uiScale, fontWeight: FontWeight.bold, color: c.primary)),
+          const SizedBox(height: 6),
+          Text(ar ? 'صفحة ${TajweedParser.toArabicDigits(state.lastPage)} • بخط كبير وواضح' : 'Page ${state.lastPage} • Extra-large clear text', style: TextStyle(fontSize: 15.5 * uiScale, color: c.textSecondary)),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: c.primary,
+                foregroundColor: c.textOnPrimary,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              ),
+              onPressed: onOpenMushaf,
+              icon: Icon(Icons.menu_book_rounded, size: 22 * uiScale),
+              label: Text(ar ? 'افتح المصحف للقراءة والاستماع' : 'Open Mushaf & Listen', style: TextStyle(fontSize: 17 * uiScale, fontWeight: FontWeight.bold)),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final adhkarCard = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: c.surfaceGold,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: c.accentGold, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(ar ? '٢. الأذكار والتسبيح' : '2. Adhkar & Tasbih', style: TextStyle(fontSize: 23 * uiScale, fontWeight: FontWeight.bold, color: c.textPrimary)),
+          const SizedBox(height: 6),
+          Text(ar ? 'عدّاد كبير ينتقل تلقائياً للذكر التالي' : 'Large counter that auto-advances', style: TextStyle(fontSize: 15.5 * uiScale, color: c.textSecondary)),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: c.accentGold,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              ),
+              onPressed: onOpenAdhkar,
+              icon: Icon(Icons.auto_awesome_rounded, size: 22 * uiScale),
+              label: Text(ar ? 'ابدأ التسبيح الآن' : 'Start Tasbih Now', style: TextStyle(fontSize: 17 * uiScale, fontWeight: FontWeight.bold)),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final fontControlCard = Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: c.borderSubtle),
+      ),
+      child: Column(
+        children: [
+          Text(
+            ar ? 'حجم خط التطبيق والمصحف: ${TajweedParser.toArabicDigits(state.fontSize.round())}' : 'App & Mushaf Font Size: ${state.fontSize.round()}',
+            style: TextStyle(fontSize: 15.5 * uiScale, fontWeight: FontWeight.bold, color: c.textPrimary),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonal(
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                  onPressed: () => state.setFontSize(state.fontSize - 2),
+                  child: const Text('أ -', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: c.primary, foregroundColor: c.textOnPrimary, padding: const EdgeInsets.symmetric(vertical: 14)),
+                  onPressed: () => state.setFontSize(state.fontSize + 2),
+                  child: const Text('أ +', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final settingsBtn = SizedBox(
+      width: double.infinity,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(vertical: 15),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+        onPressed: onOpenSettings,
+        child: Text(ar ? 'تغيير المظهر (فاتح / داكن) أو اللغة' : 'Change Theme or Language', style: TextStyle(fontSize: 15.5 * uiScale, fontWeight: FontWeight.bold)),
+      ),
+    );
+
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
+          constraints: BoxConstraints(maxWidth: isLandscape ? 1100 : 680),
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              isLandscape ? 44 : 20,
+              isLandscape ? 10 : 16,
+              20,
+              20,
+            ),
             children: [
-              _pill(c, ar ? 'وضع القراءة المريحة • خط ضخم' : 'Seniors Easy-Read Mode', c.surfaceEmerald, c.primary),
-              const SizedBox(height: 10),
-              Text(ar ? 'السلام عليكم ورحمة الله' : 'Peace be upon you', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: c.textPrimary)),
-              const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: c.primary, width: 2),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(ar ? '١. المصحف الشريف' : '1. Holy Quran', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: c.primary)),
-                    const SizedBox(height: 6),
-                    Text(ar ? 'صفحة ${TajweedParser.toArabicDigits(state.lastPage)} • بخط كبير وواضح' : 'Page ${state.lastPage} • Extra-large clear text', style: TextStyle(fontSize: 16, color: c.textSecondary)),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: c.primary,
-                          foregroundColor: c.textOnPrimary,
-                          padding: const EdgeInsets.symmetric(vertical: 18),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                        ),
-                        onPressed: onOpenMushaf,
-                        icon: const Icon(Icons.menu_book_rounded, size: 24),
-                        label: Text(ar ? 'افتح المصحف للقراءة والاستماع' : 'Open Mushaf & Listen', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: c.surfaceGold,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: c.accentGold, width: 1.5),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(ar ? '٢. الأذكار والتسبيح' : '2. Adhkar & Tasbih', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                    const SizedBox(height: 6),
-                    Text(ar ? 'عدّاد كبير ينتقل تلقائياً للذكر التالي' : 'Large counter that auto-advances', style: TextStyle(fontSize: 16, color: c.textSecondary)),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: c.accentGold,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 18),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                        ),
-                        onPressed: onOpenAdhkar,
-                        icon: const Icon(Icons.auto_awesome_rounded, size: 24),
-                        label: Text(ar ? 'ابدأ التسبيح الآن' : 'Start Tasbih Now', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              // Instant Seniors Font Size Control right on Home!
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: c.borderSubtle),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      ar ? 'حجم خط القراءة: ${TajweedParser.toArabicDigits(state.fontSize.round())}' : 'Reading Font Size: ${state.fontSize.round()}',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: FilledButton.tonal(
-                            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                            onPressed: () => state.setFontSize(state.fontSize - 2),
-                            child: const Text('أ -', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                          ),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: _pill(c, ar ? 'وضع القراءة المريحة • خط ضخم' : 'Seniors Easy-Read Mode', c.surfaceEmerald, c.primary),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: c.primary, foregroundColor: c.textOnPrimary, padding: const EdgeInsets.symmetric(vertical: 14)),
-                            onPressed: () => state.setFontSize(state.fontSize + 2),
-                            child: const Text('أ +', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                          ),
+                        const SizedBox(height: 8),
+                        Text(
+                          ar ? 'السلام عليكم ورحمة الله' : 'Peace be upon you',
+                          style: TextStyle(fontSize: (isLandscape ? 24 : 27) * uiScale, fontWeight: FontWeight.bold, color: c.textPrimary),
                         ),
                       ],
                     ),
+                  ),
+                ],
+              ),
+              SizedBox(height: isLandscape ? 12 : 18),
+
+              if (isLandscape)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 11,
+                      child: Column(
+                        children: [
+                          mushafCard,
+                          const SizedBox(height: 12),
+                          settingsBtn,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      flex: 10,
+                      child: Column(
+                        children: [
+                          adhkarCard,
+                          const SizedBox(height: 12),
+                          fontControlCard,
+                        ],
+                      ),
+                    ),
                   ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                ),
-                onPressed: onOpenSettings,
-                child: Text(ar ? 'تغيير المظهر (فاتح / داكن) أو اللغة' : 'Change Theme or Language', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              ),
+                )
+              else ...[
+                mushafCard,
+                const SizedBox(height: 16),
+                adhkarCard,
+                const SizedBox(height: 16),
+                fontControlCard,
+                const SizedBox(height: 12),
+                settingsBtn,
+              ],
             ],
           ),
         ),
