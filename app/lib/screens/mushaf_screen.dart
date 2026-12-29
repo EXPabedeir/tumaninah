@@ -706,62 +706,75 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             ),
 
-            // Floating Repeat-Turn Status Banner with Visual 4s Countdown Bar ("دورك الآن — ردّد الآية")
-            if (_isPlaying)
+            // Whisper-quiet compact Audio/Repeat Pill (moves neatly to the side with the Liquid Glass Dock, never blocks verses!)
+            if (_isPlaying && _showChrome)
               Positioned(
-                bottom: 84,
-                left: 20,
-                right: 20,
-                child: Center(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 240),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: _isRepeatPause ? c.surfaceGold : c.surfaceEmerald,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: _isRepeatPause ? c.accentGold : c.primary, width: 1.8),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
+                bottom: _dockCollapsed ? 76 : 74,
+                left: 16,
+                right: 16,
+                child: Align(
+                  alignment: _dockCollapsed ? AlignmentDirectional.bottomEnd : Alignment.bottomCenter,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: (_isRepeatPause ? c.surfaceGold : c.surface).withValues(alpha: 0.84),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: (_isRepeatPause ? c.accentGold : c.primary).withValues(alpha: 0.4),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(_isRepeatPause ? Icons.mic_rounded : Icons.volume_up_rounded, size: 18, color: _isRepeatPause ? c.accentGold : c.primary),
-                            const SizedBox(width: 8),
+                            Icon(
+                              _isRepeatPause ? Icons.mic_rounded : Icons.volume_up_rounded,
+                              size: 13,
+                              color: _isRepeatPause ? c.accentGold : c.primary,
+                            ),
+                            const SizedBox(width: 6),
                             Text(
                               _isRepeatPause
                                   ? (ar
-                                      ? 'دورك الآن — ردّد الآية (${TajweedParser.toArabicDigits(_currentRepeatStep)} / ${TajweedParser.toArabicDigits(widget.state.repeatCount)})'
-                                      : 'Your Turn — Repeat Ayah ($_currentRepeatStep/${widget.state.repeatCount})')
+                                      ? 'ردّد الآية • ${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
+                                      : 'Repeat • $_currentRepeatStep/${widget.state.repeatCount}')
                                   : (ar
-                                      ? 'الشيخ يقرأ الآن • تكرار ${TajweedParser.toArabicDigits(_currentRepeatStep)} / ${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
-                                      : 'Sheikh Reciting • Repeat $_currentRepeatStep/${widget.state.repeatCount}'),
-                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: _isRepeatPause ? c.accentGold : c.primary),
-                            ),
-                          ],
-                        ),
-                        if (_isRepeatPause) ...[
-                          const SizedBox(height: 6),
-                          SizedBox(
-                            width: 190,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(99),
-                              child: TweenAnimationBuilder<double>(
-                                key: ValueKey('cd_${_activeAyahGlobal}_$_currentRepeatStep'),
-                                tween: Tween(begin: 1.0, end: 0.0),
-                                duration: const Duration(seconds: 4),
-                                builder: (_, val, _) => LinearProgressIndicator(
-                                  value: val,
-                                  minHeight: 4,
-                                  backgroundColor: c.surface,
-                                  color: c.accentGold,
-                                ),
+                                      ? '${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
+                                      : '$_currentRepeatStep/${widget.state.repeatCount}'),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: _isRepeatPause ? c.accentGold : c.primary,
                               ),
                             ),
-                          ),
-                        ],
-                      ],
+                            if (_isRepeatPause) ...[
+                              const SizedBox(width: 8),
+                              SizedBox(
+                                width: 42,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(99),
+                                  child: TweenAnimationBuilder<double>(
+                                    key: ValueKey('cd_${_activeAyahGlobal}_$_currentRepeatStep'),
+                                    tween: Tween(begin: 1.0, end: 0.0),
+                                    duration: const Duration(seconds: 4),
+                                    builder: (_, val, _) => LinearProgressIndicator(
+                                      value: val,
+                                      minHeight: 3,
+                                      backgroundColor: c.surfaceSubtle,
+                                      color: c.accentGold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1172,9 +1185,9 @@ class _MushafScreenState extends State<MushafScreen> {
         final baseStyle = TextStyle(
           fontFamily: 'Amiri',
           fontSize: fontSize,
-          height: 1.92,
+          height: 2.04,
           color: c.textPrimary,
-          fontWeight: isAct ? FontWeight.bold : FontWeight.normal,
+          fontWeight: FontWeight.normal,
         );
 
         final parsed = TajweedParser.parse(
@@ -1201,7 +1214,7 @@ class _MushafScreenState extends State<MushafScreen> {
           style: TextStyle(
             fontFamily: 'Amiri',
             fontSize: fontSize * 0.82,
-            height: 1.92,
+            height: 2.04,
             color: c.accentGold,
             fontWeight: FontWeight.bold,
           ),
@@ -1213,11 +1226,8 @@ class _MushafScreenState extends State<MushafScreen> {
 
       final fullSpan = TextSpan(children: spans);
       final highlightColor = _isRepeatPause
-          ? c.accentGold.withValues(alpha: 0.24)
-          : c.primary.withValues(alpha: 0.16);
-      final borderColor = _isRepeatPause
-          ? c.accentGold.withValues(alpha: 0.65)
-          : c.primary.withValues(alpha: 0.35);
+          ? c.accentGold.withValues(alpha: 0.19)
+          : c.accentGold.withValues(alpha: 0.12);
 
       widgets.add(
         CustomPaint(
@@ -1227,7 +1237,6 @@ class _MushafScreenState extends State<MushafScreen> {
                   startOffset: highlightStart,
                   endOffset: highlightEnd,
                   fillColor: highlightColor,
-                  borderColor: borderColor,
                 )
               : null,
           child: Text.rich(
@@ -1252,30 +1261,30 @@ class _MushafScreenState extends State<MushafScreen> {
 
   Widget _surahOrnamentBanner(TumaColors c, AyahModel a) {
     return Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 10),
+      padding: const EdgeInsets.only(top: 10, bottom: 16),
       child: Column(
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
             decoration: BoxDecoration(
               color: c.surfaceGold,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.accentGold, width: 1.3),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.accentGold.withValues(alpha: 0.75), width: 1.1),
             ),
             child: Text(
               '❖   ${TajweedParser.cleanArabicTitle(a.surahNameAr)}   ❖',
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'Amiri', fontSize: 22, fontWeight: FontWeight.bold, color: c.accentGold),
+              style: TextStyle(fontFamily: 'Amiri', fontSize: 20, fontWeight: FontWeight.bold, color: c.accentGold),
             ),
           ),
           if (a.surahNumber != 1 && a.surahNumber != 9)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: 14, bottom: 6),
               child: Text(
                 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'Amiri', fontSize: 21, fontWeight: FontWeight.bold, color: c.primary),
+                style: TextStyle(fontFamily: 'Amiri', fontSize: 21, fontWeight: FontWeight.normal, color: c.primary, height: 1.5),
               ),
             ),
         ],
@@ -1342,14 +1351,12 @@ class _RoundedAyahHighlightPainter extends CustomPainter {
   final int startOffset;
   final int endOffset;
   final Color fillColor;
-  final Color borderColor;
 
   _RoundedAyahHighlightPainter({
     required this.textSpan,
     required this.startOffset,
     required this.endOffset,
     required this.fillColor,
-    required this.borderColor,
   });
 
   @override
@@ -1384,22 +1391,17 @@ class _RoundedAyahHighlightPainter extends CustomPainter {
     }
 
     final fillPaint = Paint()..color = fillColor;
-    final strokePaint = Paint()
-      ..color = borderColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
 
     for (final lineRect in mergedLines) {
-      // Slightly trim vertical excess from tall Arabic line-height and add soft horizontal breathing room
+      // Generous, borderless soft capsule that preserves every single Arabic harakah & stop mark!
       final padded = Rect.fromLTRB(
-        (lineRect.left - 5).clamp(0.0, size.width),
-        lineRect.top + 3,
-        (lineRect.right + 5).clamp(0.0, size.width),
-        lineRect.bottom - 3,
+        (lineRect.left - 6).clamp(0.0, size.width),
+        lineRect.top + 1,
+        (lineRect.right + 6).clamp(0.0, size.width),
+        lineRect.bottom - 1,
       );
-      final rrect = RRect.fromRectAndRadius(padded, const Radius.circular(11));
+      final rrect = RRect.fromRectAndRadius(padded, const Radius.circular(10));
       canvas.drawRRect(rrect, fillPaint);
-      canvas.drawRRect(rrect, strokePaint);
     }
   }
 
