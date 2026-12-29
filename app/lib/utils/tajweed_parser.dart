@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 /// Parses AlQuran Cloud `quran-tajweed` bracket markup `[code:id[text]` into
-/// rich colored [TextSpan]s, or clean plain text when Tajweed coloring is OFF.
+/// grapheme-safe colored [TextSpan]s for King Fahd Complex `UthmanicHafs`,
+/// or clean plain Uthmani text when Tajweed coloring is OFF.
 class TajweedParser {
   static final RegExp _tagRegex = RegExp(r'\[([a-z])(?::\d+)?\[([^\]]+)\]');
+  static final RegExp _leadingMarkRegex = RegExp(r'^[\u064B-\u065F\u0670\u06D6-\u06ED]');
 
-  static Color _colorForCode(String code, TumaColors c) {
+  static Color? _colorForCode(String code, TumaColors c) {
     switch (code) {
       case 'a': // Idgham with Ghunnah
       case 'u': // Idgham without Ghunnah
@@ -25,14 +27,15 @@ class TajweedParser {
       case 'm': // Madd 6 Lazim
       case 'o': // Madd 4/5 Obligatory
       case 'p': // Madd 2/4/6 Permissible
-      case 'n': // Madd 2 Normal
         return c.tajweedMadd;
+      case 'n': // Madd 2 Normal (المد الطبيعي) — kept in base ink to match authentic Tajweed Mushafs & preserve dagger-alif shaping!
+        return null;
       case 'h': // Hamzat Wasl
       case 'l': // Lam Shamsiyyah
       case 's': // Silent letter
         return c.tajweedSilent;
       default:
-        return c.textPrimary;
+        return null;
     }
   }
 
@@ -41,7 +44,9 @@ class TajweedParser {
     return raw.replaceAllMapped(_tagRegex, (m) => m.group(2) ?? '');
   }
 
-  /// Converts a raw Tajweed-tagged ayah string into inline styled [TextSpan]s.
+  /// Converts a raw Tajweed-tagged ayah string into inline styled [TextSpan]s
+  /// while guaranteeing Arabic combining marks (harakat, dagger-alif, maddah)
+  /// are NEVER orphaned from their base letters across span boundaries.
   static List<TextSpan> parse(
     String raw, {
     required TumaColors colors,
@@ -52,32 +57,45 @@ class TajweedParser {
       return [TextSpan(text: stripTags(raw), style: baseStyle)];
     }
 
-    final spans = <TextSpan>[];
+    final chunks = <({String text, Color? color})>[];
     int lastIndex = 0;
+
+    void pushChunk(String text, Color? color) {
+      if (text.isEmpty) return;
+      // Never orphan a standalone combining diacritic into a differently-colored span!
+      if (chunks.isNotEmpty && _leadingMarkRegex.hasMatch(text) && color != chunks.last.color) {
+        final prev = chunks.removeLast();
+        chunks.add((text: '${prev.text}$text', color: prev.color));
+        return;
+      }
+      if (chunks.isNotEmpty && chunks.last.color == color) {
+        final prev = chunks.removeLast();
+        chunks.add((text: '${prev.text}$text', color: color));
+      } else {
+        chunks.add((text: text, color: color));
+      }
+    }
 
     for (final match in _tagRegex.allMatches(raw)) {
       if (match.start > lastIndex) {
-        spans.add(TextSpan(
-          text: raw.substring(lastIndex, match.start),
-          style: baseStyle,
-        ));
+        pushChunk(raw.substring(lastIndex, match.start), null);
       }
       final code = match.group(1) ?? '';
       final text = match.group(2) ?? '';
-      spans.add(TextSpan(
-        text: text,
-        style: baseStyle.copyWith(color: _colorForCode(code, colors)),
-      ));
+      pushChunk(text, _colorForCode(code, colors));
       lastIndex = match.end;
     }
 
     if (lastIndex < raw.length) {
-      spans.add(TextSpan(
-        text: raw.substring(lastIndex),
-        style: baseStyle,
-      ));
+      pushChunk(raw.substring(lastIndex), null);
     }
-    return spans;
+
+    return chunks
+        .map((ch) => TextSpan(
+              text: ch.text,
+              style: ch.color == null ? baseStyle : baseStyle.copyWith(color: ch.color),
+            ))
+        .toList();
   }
 
   /// Strips Quranic Uthmani harakat & small-high marks so UI Surah titles

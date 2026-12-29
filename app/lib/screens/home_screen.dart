@@ -288,7 +288,7 @@ class HomeScreen extends StatelessWidget {
               'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: 'Amiri',
+                fontFamily: 'UthmanicHafs',
                 fontSize: 23,
                 fontWeight: FontWeight.bold,
                 color: c.primary,

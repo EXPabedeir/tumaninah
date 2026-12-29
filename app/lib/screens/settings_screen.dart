@@ -209,8 +209,8 @@ class SettingsScreen extends StatelessWidget {
                       icon: Icons.code_rounded,
                       title: ar ? 'الخطوط والترخيص المفتوح' : 'Fonts & Open-Source License',
                       body: ar
-                          ? 'خطوط Amiri و Cairo مرخّصة بـ SIL Open Font License. تطبيق «طمأنينة» مشروع مفتوح المصدر بالكامل تحت رخصة MIT (github.com/EXPabedeir/tumaninah).'
-                          : 'Amiri and Cairo fonts are licensed under SIL OFL. Tuma’ninah is 100% open-source under the MIT License (github.com/EXPabedeir/tumaninah).',
+                          ? 'خط مصحف الحرم المكي والمدينة (KFGQPC Uthmanic Script HAFS v18) من مجمع الملك فهد لطباعة المصحف الشريف، مع خط Cairo بترخيص SIL OFL. تطبيق «طمأنينة» مفتوح المصدر برخصة MIT (github.com/EXPabedeir/tumaninah).'
+                          : 'Official King Fahd Complex Uthmanic Hafs v18 font (KFGQPC) & Cairo font (SIL OFL). Tuma’ninah is 100% open-source under the MIT License (github.com/EXPabedeir/tumaninah).',
                     ),
                   ],
                 ),

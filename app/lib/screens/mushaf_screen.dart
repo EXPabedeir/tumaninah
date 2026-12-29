@@ -609,7 +609,7 @@ class _MushafScreenState extends State<MushafScreen> {
                   child: Text(
                     'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: 'Amiri', fontSize: widget.state.fontSize.clamp(18, 34), color: c.primary, fontWeight: FontWeight.bold),
+                    style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: widget.state.fontSize.clamp(18, 34), color: c.primary, fontWeight: FontWeight.bold),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -1203,7 +1203,7 @@ class _MushafScreenState extends State<MushafScreen> {
                               colors: c,
                               tajweedEnabled: widget.state.tajweedEnabled,
                               baseStyle: TextStyle(
-                                fontFamily: 'Amiri',
+                                fontFamily: 'UthmanicHafs',
                                 fontSize: widget.state.fontSize,
                                 height: 1.95,
                                 color: c.textPrimary,
@@ -1212,7 +1212,7 @@ class _MushafScreenState extends State<MushafScreen> {
                             TextSpan(
                               text: '  ﴿${TajweedParser.toArabicDigits(a.numberInSurah)}﴾',
                               style: TextStyle(
-                                fontFamily: 'Amiri',
+                                fontFamily: 'UthmanicHafs',
                                 fontSize: widget.state.fontSize * 0.85,
                                 color: c.accentGold,
                                 fontWeight: FontWeight.bold,
@@ -1397,7 +1397,7 @@ class _MushafScreenState extends State<MushafScreen> {
         if (isAct) highlightStart = cursor;
 
         final baseStyle = TextStyle(
-          fontFamily: 'Amiri',
+          fontFamily: 'UthmanicHafs',
           fontSize: fontSize,
           height: 2.04,
           color: c.textPrimary,
@@ -1426,7 +1426,7 @@ class _MushafScreenState extends State<MushafScreen> {
         spans.add(TextSpan(
           text: marker,
           style: TextStyle(
-            fontFamily: 'Amiri',
+            fontFamily: 'UthmanicHafs',
             fontSize: fontSize * 0.82,
             height: 2.04,
             color: c.accentGold,
@@ -1493,7 +1493,7 @@ class _MushafScreenState extends State<MushafScreen> {
             child: Text(
               '❖   ${TajweedParser.cleanArabicTitle(a.surahNameAr)}   ❖',
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'Amiri', fontSize: 20, fontWeight: FontWeight.bold, color: c.accentGold),
+              style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 20, fontWeight: FontWeight.bold, color: c.accentGold),
             ),
           ),
           if (a.surahNumber != 1 && a.surahNumber != 9)
@@ -1502,7 +1502,7 @@ class _MushafScreenState extends State<MushafScreen> {
               child: Text(
                 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'Amiri', fontSize: 21, fontWeight: FontWeight.normal, color: c.primary, height: 1.5),
+                style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 21, fontWeight: FontWeight.normal, color: c.primary, height: 1.5),
               ),
             ),
         ],
