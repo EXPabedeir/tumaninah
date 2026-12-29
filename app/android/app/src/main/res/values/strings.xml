@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">طمأنينة</string>
-    <string name="widget_mushaf_label">طمأنينة — المصحف</string>
-    <string name="widget_tasbih_label">طمأنينة — التسبيح السريع</string>
-    <string name="widget_description">أكمل قراءة المصحف مباشرة بلمسة واحدة من الشاشة الرئيسية</string>
-    <string name="tasbih_widget_description">عدّاد تسبيح تفاعلي مباشر من الشاشة الرئيسية بدون فتح التطبيق</string>
+    <string name="app_name">Tuma’ninah</string>
+    <string name="widget_mushaf_label">Tuma’ninah — Mushaf</string>
+    <string name="widget_tasbih_label">Tuma’ninah — Quick Tasbih</string>
+    <string name="widget_description">Continue reading the Holy Quran with color-coded Tajweed in one tap</string>
+    <string name="tasbih_widget_description">Interactive Home Screen Tasbih counter with auto-advance</string>
 </resources>
