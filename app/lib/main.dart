@@ -112,6 +112,8 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   bool _sideNavOpen = false;
   Timer? _periodicUpdateTimer;
   String? _promptedVersion;
+  final ValueNotifier<String?> _adhkarCategoryNotifier = ValueNotifier<String?>(null);
+  final ValueNotifier<int> _openBookmarksTrigger = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -133,6 +135,8 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     _periodicUpdateTimer?.cancel();
+    _adhkarCategoryNotifier.dispose();
+    _openBookmarksTrigger.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -194,10 +198,19 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
         state: widget.state,
         onOpenMushaf: () => setState(() => _tab = 1),
         onOpenAdhkar: () => setState(() => _tab = 2),
+        onOpenAdhkarCategory: (catId) {
+          _adhkarCategoryNotifier.value = null;
+          _adhkarCategoryNotifier.value = catId;
+          setState(() => _tab = 2);
+        },
+        onOpenBookmarks: () {
+          setState(() => _tab = 1);
+          _openBookmarksTrigger.value++;
+        },
         onOpenSettings: () => setState(() => _tab = 3),
       ),
-      MushafScreen(state: widget.state),
-      AdhkarScreen(state: widget.state),
+      MushafScreen(state: widget.state, openBookmarksTrigger: _openBookmarksTrigger),
+      AdhkarScreen(state: widget.state, categoryNotifier: _adhkarCategoryNotifier),
       SettingsScreen(state: widget.state),
     ];
 

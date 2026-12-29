@@ -16,7 +16,8 @@ import '../widgets/tuma_toast.dart';
 
 class MushafScreen extends StatefulWidget {
   final AppState state;
-  const MushafScreen({super.key, required this.state});
+  final ValueNotifier<int>? openBookmarksTrigger;
+  const MushafScreen({super.key, required this.state, this.openBookmarksTrigger});
 
   @override
   State<MushafScreen> createState() => _MushafScreenState();
@@ -46,12 +47,21 @@ class _MushafScreenState extends State<MushafScreen> {
     _audioPlayer.onPlayerComplete.listen((_) {
       _handleAyahFinished();
     });
+    widget.openBookmarksTrigger?.addListener(_onOpenBookmarksRequest);
+  }
+
+  void _onOpenBookmarksRequest() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openSurahPicker(initialTab: 2);
+    });
   }
 
   final List<TapGestureRecognizer> _recognizers = [];
 
   @override
   void dispose() {
+    widget.openBookmarksTrigger?.removeListener(_onOpenBookmarksRequest);
     for (final r in _recognizers) {
       r.dispose();
     }
@@ -244,12 +254,12 @@ class _MushafScreenState extends State<MushafScreen> {
     }
   }
 
-  void _openSurahPicker() {
+  void _openSurahPicker({int initialTab = 0}) {
     final c = TumaColors.of(context);
     final ar = widget.state.isAr;
     final surahs = QuranRepository.instance.surahs;
     String query = '';
-    int tab = 0; // 0 = Surahs, 1 = 30 Juz Grid, 2 = Bookmarks
+    int tab = initialTab; // 0 = Surahs, 1 = 30 Juz Grid, 2 = Bookmarks
     final pageJumpCtrl = TextEditingController();
 
     // Exact standard Madinah Mushaf start page for each Juz (1..30)

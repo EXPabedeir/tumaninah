@@ -12,6 +12,8 @@ class HomeScreen extends StatelessWidget {
   final AppState state;
   final VoidCallback onOpenMushaf;
   final VoidCallback onOpenAdhkar;
+  final void Function(String categoryId)? onOpenAdhkarCategory;
+  final VoidCallback? onOpenBookmarks;
   final VoidCallback onOpenSettings;
 
   const HomeScreen({
@@ -19,6 +21,8 @@ class HomeScreen extends StatelessWidget {
     required this.state,
     required this.onOpenMushaf,
     required this.onOpenAdhkar,
+    this.onOpenAdhkarCategory,
+    this.onOpenBookmarks,
     required this.onOpenSettings,
   });
 
@@ -221,7 +225,7 @@ class HomeScreen extends StatelessWidget {
                   icon: Icons.wb_sunny_outlined,
                   title: ar ? 'أذكار الصباح' : 'Morning Adhkar',
                   sub: ar ? 'بداية هادئة' : 'Calm start',
-                  onTap: onOpenAdhkar,
+                  onTap: () => onOpenAdhkarCategory != null ? onOpenAdhkarCategory!('morning') : onOpenAdhkar(),
                 ),
               ),
               const SizedBox(width: 10),
@@ -231,7 +235,7 @@ class HomeScreen extends StatelessWidget {
                   icon: Icons.nights_stay_outlined,
                   title: ar ? 'أذكار المساء' : 'Evening Adhkar',
                   sub: ar ? 'سكينة المساء' : 'Evening peace',
-                  onTap: onOpenAdhkar,
+                  onTap: () => onOpenAdhkarCategory != null ? onOpenAdhkarCategory!('evening') : onOpenAdhkar(),
                 ),
               ),
             ],
@@ -243,9 +247,9 @@ class HomeScreen extends StatelessWidget {
                 child: _shortcutCard(
                   c,
                   icon: Icons.mosque_outlined,
-                  title: ar ? 'أذكار بعد الصلاة' : 'After Prayer',
-                  sub: ar ? '٣٣ – ٣٣ – ٣٤ تلقائي' : '33-33-34 auto',
-                  onTap: onOpenAdhkar,
+                  title: ar ? 'بعد الصلاة' : 'After Prayer',
+                  sub: ar ? 'تسبيح تلقائي' : 'Auto tasbih',
+                  onTap: () => onOpenAdhkarCategory != null ? onOpenAdhkarCategory!('after_prayer') : onOpenAdhkar(),
                 ),
               ),
               const SizedBox(width: 10),
@@ -253,9 +257,9 @@ class HomeScreen extends StatelessWidget {
                 child: _shortcutCard(
                   c,
                   icon: Icons.bookmark_outline_rounded,
-                  title: ar ? 'العلامات المحفوظة' : 'Bookmarks',
-                  sub: ar ? '${TajweedParser.toArabicDigits(state.bookmarkedPages.length)} صفحات محفوظة' : '${state.bookmarkedPages.length} saved pages',
-                  onTap: onOpenMushaf,
+                  title: ar ? 'المحفوظات' : 'Bookmarks',
+                  sub: ar ? '${TajweedParser.toArabicDigits(state.bookmarkedPages.length)} صفحات' : '${state.bookmarkedPages.length} saved',
+                  onTap: () => onOpenBookmarks != null ? onOpenBookmarks!() : onOpenMushaf(),
                 ),
               ),
             ],

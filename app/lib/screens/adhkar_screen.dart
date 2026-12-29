@@ -9,7 +9,8 @@ import '../widgets/tuma_toast.dart';
 
 class AdhkarScreen extends StatefulWidget {
   final AppState state;
-  const AdhkarScreen({super.key, required this.state});
+  final ValueNotifier<String?>? categoryNotifier;
+  const AdhkarScreen({super.key, required this.state, this.categoryNotifier});
 
   @override
   State<AdhkarScreen> createState() => _AdhkarScreenState();
@@ -20,6 +21,25 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
   int _activeIndex = 0;
   int _currentCount = 0;
   bool _burstTrigger = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.categoryNotifier?.addListener(_onExternalCategoryRequest);
+  }
+
+  @override
+  void dispose() {
+    widget.categoryNotifier?.removeListener(_onExternalCategoryRequest);
+    super.dispose();
+  }
+
+  void _onExternalCategoryRequest() {
+    final target = widget.categoryNotifier?.value;
+    if (target != null && mounted) {
+      _selectCategory(target);
+    }
+  }
 
   List<DhikrItem> _itemsFor(String catId) {
     if (catId == 'custom') return widget.state.customAdhkar;
