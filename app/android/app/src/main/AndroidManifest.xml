@@ -41,6 +41,7 @@
         <!-- Native Android Home Screen Widget 1: Quick Mushaf -->
         <receiver
             android:name=".TumaninahWidgetProvider"
+            android:enabled="true"
             android:exported="true"
             android:label="طمأنينة — المصحف">
             <intent-filter>
@@ -54,6 +55,7 @@
         <!-- Native Android Home Screen Widget 2: Interactive Tasbih Counter -->
         <receiver
             android:name=".TasbihWidgetProvider"
+            android:enabled="true"
             android:exported="true"
             android:label="طمأنينة — التسبيح السريع">
             <intent-filter>

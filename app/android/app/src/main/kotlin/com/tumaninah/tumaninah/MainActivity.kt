@@ -90,7 +90,14 @@ class MainActivity : FlutterActivity() {
                             } else {
                                 ComponentName(applicationContext, TumaninahWidgetProvider::class.java)
                             }
-                            val pinned = appWidgetManager.requestPinAppWidget(provider, null, null)
+                            val callbackIntent = Intent(applicationContext, if (type == "tasbih") TasbihWidgetProvider::class.java else TumaninahWidgetProvider::class.java)
+                            val successCallback = android.app.PendingIntent.getBroadcast(
+                                applicationContext,
+                                if (type == "tasbih") 302 else 301,
+                                callbackIntent,
+                                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                            )
+                            val pinned = appWidgetManager.requestPinAppWidget(provider, null, successCallback)
                             result.success(pinned)
                         } else {
                             result.success(false)
