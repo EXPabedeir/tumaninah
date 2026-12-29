@@ -47,6 +47,7 @@ class TajweedParser {
   static String normalizeUthmani(String input) {
     return input
         .replaceAll('\u0672', '\u0670')
+        .replaceAll('\u0649\u0670\u0653', '\u0649\u0653')
         .replaceAll('\u06DF', '\uE001')
         .replaceAll('\u0627\u0652', '\u0627\uE001')
         .replaceAll('\u0652', '\u06E1')
