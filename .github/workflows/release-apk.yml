@@ -113,6 +113,11 @@ jobs:
     needs: [build-android-release, build-ios-release]
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository for changelog
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Download Android APK
         uses: actions/download-artifact@v4
         with:
@@ -125,10 +130,26 @@ jobs:
           name: ios-ipa
           path: release-assets
 
+      - name: Generate clean release notes from commits
+        shell: bash
+        run: |
+          TAG_NAME="${{ github.event.inputs.tag || github.ref_name }}"
+          PREV_TAG=$(git describe --tags --abbrev=0 "${TAG_NAME}^" 2>/dev/null || echo "")
+          {
+            echo "✨ ما الجديد في إصدار طمأنينة ${TAG_NAME}"
+            echo ""
+            if [ -n "$PREV_TAG" ]; then
+              git log "${PREV_TAG}..${TAG_NAME}" --pretty=format:"• %s" --no-merges
+            else
+              git log -n 10 --pretty=format:"• %s" --no-merges
+            fi
+            echo ""
+          } > release_notes.md
+
       - name: Publish GitHub Release with APK & IPA
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: "طمأنينة ${{ github.event.inputs.tag || github.ref_name }}"
-          generate_release_notes: true
+          body_path: release_notes.md
           files: release-assets/*
