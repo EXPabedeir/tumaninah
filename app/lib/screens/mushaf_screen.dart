@@ -810,31 +810,6 @@ class _MushafScreenState extends State<MushafScreen> {
                           ),
                         ],
                       ),
-                      if (widget.state.persona == PersonaMode.kids) ...[
-                        const SizedBox(height: 8),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              (ar ? 'الفاتحة' : 'Al-Fatiha', 1),
-                              (ar ? 'الإخلاص' : 'Al-Ikhlas', 604),
-                              (ar ? 'الفلق' : 'Al-Falaq', 604),
-                              (ar ? 'الناس' : 'An-Nas', 604),
-                              (ar ? 'الكوثر' : 'Al-Kawthar', 602),
-                              (ar ? 'الملك' : 'Al-Mulk', 562),
-                            ]
-                                .map((s) => Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                                      child: ActionChip(
-                                        backgroundColor: c.surfaceGold,
-                                        label: Text('⭐ ${s.$1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.primary)),
-                                        onPressed: () => _jumpToPage(s.$2),
-                                      ),
-                                    ))
-                                .toList(),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -1250,7 +1225,7 @@ class _MushafScreenState extends State<MushafScreen> {
     // Text flows all the way behind the translucent Liquid Glass dock (true iOS 27 feel!)
     // and adapts font size so the whole page fits cleanly without unnecessary scrolling.
     final bottomPad = _isPlaying ? 128.0 : (_dockCollapsed ? 18.0 : 82.0);
-    final topPad = widget.state.persona == PersonaMode.kids ? 114.0 : 64.0;
+    const topPad = 64.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1321,7 +1296,7 @@ class _MushafScreenState extends State<MushafScreen> {
     final rightAyahs = QuranRepository.instance.ayahsForPage(rightPageNum);
     final leftAyahs = QuranRepository.instance.ayahsForPage(leftPageNum);
     final bottomReserve = _isPlaying ? 142.0 : 88.0;
-    final topReserve = widget.state.persona == PersonaMode.kids ? 116.0 : 66.0;
+    const topReserve = 66.0;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(22, topReserve, 22, bottomReserve),
