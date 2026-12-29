@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import '../services/update_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/reciter_picker_sheet.dart';
+import '../widgets/tuma_toast.dart';
+import '../widgets/update_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
   final AppState state;
@@ -95,15 +98,42 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: c.surfaceSubtle, borderRadius: BorderRadius.circular(16)),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(ar ? 'طمأنينة • الإصدار ١.٠' : 'Tuma’ninah v1.0', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
-                    Text(ar ? 'المصحف والأذكار Offline ✓' : '100% Offline Ready ✓', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.success)),
-                  ],
+              InkWell(
+                onTap: () async {
+                  TumaToast.show(context, ar ? 'جاري التحقق من وجود تحديث...' : 'Checking for updates...', icon: Icons.sync_rounded);
+                  final info = await UpdateService.checkForUpdate();
+                  if (!context.mounted) return;
+                  if (info != null) {
+                    showUpdateAvailableSheet(context, info, isAr: ar);
+                  } else {
+                    TumaToast.show(context, ar ? 'أنت على أحدث إصدار بالفعل ✓' : 'You are on the latest version ✓', icon: Icons.check_circle_rounded);
+                  }
+                },
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: c.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: c.borderSubtle),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(ar ? 'طمأنينة • الإصدار ١.٠' : 'Tuma’ninah v1.0', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          Text(ar ? 'المصحف والأذكار Offline ✓' : '100% Offline Ready ✓', style: TextStyle(fontSize: 11.5, color: c.success, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(999)),
+                        child: Text(ar ? 'تحقق من التحديثات' : 'Check Updates', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.primary)),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

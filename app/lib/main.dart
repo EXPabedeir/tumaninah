@@ -6,9 +6,11 @@ import 'screens/mushaf_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/quran_repository.dart';
+import 'services/update_service.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 import 'widgets/tuma_logo.dart';
+import 'widgets/update_sheet.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -104,6 +106,20 @@ class _MainShell extends StatefulWidget {
 
 class _MainShellState extends State<_MainShell> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkForAppUpdateSilently();
+  }
+
+  Future<void> _checkForAppUpdateSilently() async {
+    await Future.delayed(const Duration(seconds: 2));
+    final info = await UpdateService.checkForUpdate();
+    if (info != null && mounted) {
+      showUpdateAvailableSheet(context, info, isAr: widget.state.isAr);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
