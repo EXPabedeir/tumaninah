@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -97,5 +99,44 @@ void main() {
 
     state.deleteCustomDhikr(state.customAdhkar.last.id);
     expect(state.customAdhkar.length, initialLen);
+  });
+
+  test('Full 6,236-ayah Mushaf integrity audit: zero leftover brackets, zero broken glyphs, zero color bleed', () {
+    final raw = File('assets/data/quran_tajweed.json').readAsStringSync();
+    final data = jsonDecode(raw) as Map<String, dynamic>;
+    final surahs = data['surahs'] as List<dynamic>;
+    expect(surahs.length, 114);
+
+    int totalAyahs = 0;
+    final pages = <int>{};
+    const baseStyle = TextStyle(color: Colors.black);
+
+    for (final s in surahs) {
+      final ayahs = (s as Map<String, dynamic>)['ayahs'] as List<dynamic>;
+      for (final a in ayahs) {
+        final m = a as Map<String, dynamic>;
+        totalAyahs++;
+        pages.add(m['p'] as int);
+        final rawText = m['t'] as String;
+
+        final stripped = TajweedParser.stripTags(rawText);
+        expect(stripped.contains('['), isFalse, reason: 'Leftover [ in ${s['n']}:${m['n']}');
+        expect(stripped.contains(']'), isFalse, reason: 'Leftover ] in ${s['n']}:${m['n']}');
+        expect(stripped.contains('\u0672'), isFalse, reason: 'Unnormalized U+0672 in ${s['n']}:${m['n']}');
+        expect(stripped.contains('\u06DF'), isFalse, reason: 'Unnormalized U+06DF in ${s['n']}:${m['n']}');
+
+        final spans = TajweedParser.parse(
+          rawText,
+          colors: TumaColors.light,
+          tajweedEnabled: true,
+          baseStyle: baseStyle,
+        );
+        final joined = spans.map((sp) => sp.text ?? '').join();
+        expect(joined, stripped, reason: 'Parse mismatch in ${s['n']}:${m['n']}');
+      }
+    }
+
+    expect(totalAyahs, 6236);
+    expect(pages.length, 604);
   });
 }

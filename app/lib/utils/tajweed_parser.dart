@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-/// Parses AlQuran Cloud `quran-tajweed` bracket markup `[code:id[text]` into
-/// grapheme-safe colored [TextSpan]s for King Fahd Complex `UthmanicHafs`,
+/// Parses AlQuran Cloud `quran-tajweed` bracket markup `[code:id[text]` (including
+/// nested tags like `[o[ُوٓ[s[اْ]‌ۚ]` and `[a:4031[[g[مّ]ٌ و]`) using a stack-based
+/// parser into grapheme-safe colored [TextSpan]s for King Fahd Complex `UthmanicHafs`,
 /// or clean plain Uthmani text when Tajweed coloring is OFF.
 class TajweedParser {
-  static final RegExp _tagRegex = RegExp(r'\[([a-z])(?::\d+)?\[([^\]]+)\]');
+  static final RegExp _openTagPrefix = RegExp(r'^\[([a-z])(?::\d+)?\[');
   static final RegExp _leadingMarksRegex = RegExp(r'^[\u064B-\u065F\u0670\u06D6-\u06ED]+');
 
   static Color? _colorForCode(String code, TumaColors c) {
@@ -28,7 +29,7 @@ class TajweedParser {
       case 'o': // Madd 4/5 Obligatory
       case 'p': // Madd 2/4/6 Permissible
         return c.tajweedMadd;
-      case 'n': // Madd 2 Normal (المد الطبيعي) — kept in base ink to match authentic Tajweed Mushafs & preserve dagger-alif shaping!
+      case 'n': // Madd 2 Normal (المد الطبيعي) — kept in base ink to match authentic Tajweed Mushafs
         return null;
       case 'h': // Hamzat Wasl
       case 'l': // Lam Shamsiyyah
@@ -42,6 +43,7 @@ class TajweedParser {
   /// Normalizes AlQuran Cloud `quran-tajweed` Unicode quirks into 100% authentic
   /// King Fahd Complex (مصحف الحرم المكي / المدينة) Uthmani codepoints for `UthmanicHafs1Ver18.ttf`:
   /// - `U+0672` (`ٲ` dotted-circle in KFGQPC v18) -> `U+0670` (`ٰ` authentic dagger-alif)
+  /// - `U+0649 U+0670 U+0653` (`ىٰٓ` colliding cross in KFGQPC v18) -> `U+0649 U+0653` (`ىٓ`)
   /// - `U+06DF` (`۟` dotted-circle in KFGQPC v18) & silent alif `اْ` -> `U+0652` (clean rounded zero الصفر المستدير)
   /// - Regular sukoon `ْ` (`U+0652`) -> `ۡ` (`U+06E1` authentic Madinah Mushaf رأس الحاء الصغيرة)
   static String normalizeUthmani(String input) {
@@ -54,27 +56,74 @@ class TajweedParser {
         .replaceAll('\uE001', '\u0652');
   }
 
-  /// Strips all Tajweed markup brackets and returns pure King Fahd Uthmani text.
+  /// Tokenizes raw (possibly nested) Tajweed markup into flat `(text, code)` segments
+  /// with ZERO leftover `[` or `]` brackets across all 6,236 ayahs.
+  static List<({String text, String? code})> _tokenize(String input) {
+    final segments = <({String text, String? code})>[];
+    final stack = <String>[];
+    final buf = StringBuffer();
+
+    void flush() {
+      if (buf.isEmpty) return;
+      final activeCode = stack.isNotEmpty ? stack.last : null;
+      segments.add((text: buf.toString(), code: activeCode));
+      buf.clear();
+    }
+
+    int i = 0;
+    final len = input.length;
+    while (i < len) {
+      final ch = input[i];
+      if (ch == '[') {
+        final match = _openTagPrefix.firstMatch(input.substring(i));
+        if (match != null) {
+          flush();
+          stack.add(match.group(1)!);
+          i += match.end;
+          continue;
+        } else {
+          // Handle rare malformed single-bracket wrapper in upstream data (e.g. 32:3 `[ٮٰ]`)
+          flush();
+          stack.add('');
+          i++;
+          continue;
+        }
+      } else if (ch == ']' && stack.isNotEmpty) {
+        flush();
+        stack.removeLast();
+        i++;
+        continue;
+      }
+      buf.write(ch);
+      i++;
+    }
+    flush();
+    return segments;
+  }
+
+  /// Strips all Tajweed markup brackets (including nested tags) and returns pure King Fahd Uthmani text.
   static String stripTags(String raw) {
-    return normalizeUthmani(raw.replaceAllMapped(_tagRegex, (m) => m.group(2) ?? ''));
+    final norm = normalizeUthmani(raw);
+    final tokens = _tokenize(norm);
+    return tokens.map((t) => t.text).join();
   }
 
   /// Converts a raw Tajweed-tagged ayah string into inline styled [TextSpan]s
-  /// while guaranteeing Arabic combining marks (harakat, dagger-alif, maddah)
-  /// are NEVER orphaned from their base letters across span boundaries.
+  /// while supporting nested tags and guaranteeing Arabic combining marks
+  /// are NEVER orphaned from their base letters and NEVER bleed color into plain words.
   static List<TextSpan> parse(
     String raw, {
     required TumaColors colors,
     required bool tajweedEnabled,
     required TextStyle baseStyle,
   }) {
-    final normalizedRaw = normalizeUthmani(raw);
     if (!tajweedEnabled) {
-      return [TextSpan(text: stripTags(normalizedRaw), style: baseStyle)];
+      return [TextSpan(text: stripTags(raw), style: baseStyle)];
     }
 
+    final normalizedRaw = normalizeUthmani(raw);
+    final tokens = _tokenize(normalizedRaw);
     final chunks = <({String text, Color? color})>[];
-    int lastIndex = 0;
 
     void pushChunk(String text, Color? color) {
       if (text.isEmpty) return;
@@ -98,18 +147,9 @@ class TajweedParser {
       }
     }
 
-    for (final match in _tagRegex.allMatches(normalizedRaw)) {
-      if (match.start > lastIndex) {
-        pushChunk(normalizedRaw.substring(lastIndex, match.start), null);
-      }
-      final code = match.group(1) ?? '';
-      final text = match.group(2) ?? '';
-      pushChunk(text, _colorForCode(code, colors));
-      lastIndex = match.end;
-    }
-
-    if (lastIndex < normalizedRaw.length) {
-      pushChunk(normalizedRaw.substring(lastIndex), null);
+    for (final tok in tokens) {
+      final col = tok.code != null ? _colorForCode(tok.code!, colors) : null;
+      pushChunk(tok.text, col);
     }
 
     return chunks

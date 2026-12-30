@@ -607,7 +607,7 @@ class _MushafScreenState extends State<MushafScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
                   decoration: BoxDecoration(color: c.canvas, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.borderSubtle)),
                   child: Text(
-                    'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                    'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: widget.state.fontSize.clamp(18, 34), color: c.primary, fontWeight: FontWeight.bold),
                   ),
@@ -1500,7 +1500,7 @@ class _MushafScreenState extends State<MushafScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 14, bottom: 6),
               child: Text(
-                'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 21, fontWeight: FontWeight.normal, color: c.primary, height: 1.5),
               ),
