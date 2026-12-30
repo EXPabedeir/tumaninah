@@ -27,6 +27,19 @@ void main() {
     );
     expect(spans.length, greaterThan(1));
     expect(spans.any((s) => s.style?.color == TumaColors.light.tajweedQalqalah), isTrue);
+
+    // Regression test: leading harakah after a colored Tajweed tag must NOT bleed color into following plain words!
+    const bleedSample = '[g[نّ]َارِ هُمْ فِيهَا خَٰلِدُونَ';
+    final bleedSpans = TajweedParser.parse(
+      bleedSample,
+      colors: TumaColors.light,
+      tajweedEnabled: true,
+      baseStyle: const TextStyle(color: Colors.black),
+    );
+    expect(bleedSpans.length, 2);
+    expect(bleedSpans[0].style?.color, TumaColors.light.tajweedIdgham);
+    expect(bleedSpans[1].style?.color, Colors.black);
+    expect(bleedSpans[1].text?.contains('خَٰلِدُونَ'), isTrue);
   });
 
   test('Arabic digits conversion works properly', () {

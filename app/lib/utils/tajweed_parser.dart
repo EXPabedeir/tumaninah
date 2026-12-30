@@ -6,7 +6,7 @@ import '../theme/app_theme.dart';
 /// or clean plain Uthmani text when Tajweed coloring is OFF.
 class TajweedParser {
   static final RegExp _tagRegex = RegExp(r'\[([a-z])(?::\d+)?\[([^\]]+)\]');
-  static final RegExp _leadingMarkRegex = RegExp(r'^[\u064B-\u065F\u0670\u06D6-\u06ED]');
+  static final RegExp _leadingMarksRegex = RegExp(r'^[\u064B-\u065F\u0670\u06D6-\u06ED]+');
 
   static Color? _colorForCode(String code, TumaColors c) {
     switch (code) {
@@ -78,11 +78,17 @@ class TajweedParser {
 
     void pushChunk(String text, Color? color) {
       if (text.isEmpty) return;
-      // Never orphan a standalone combining diacritic into a differently-colored span!
-      if (chunks.isNotEmpty && _leadingMarkRegex.hasMatch(text) && color != chunks.last.color) {
-        final prev = chunks.removeLast();
-        chunks.add((text: '${prev.text}$text', color: prev.color));
-        return;
+      // Pull ONLY the leading combining diacritics (1-2 marks) onto the previous span
+      // so HarfBuzz never orphans a harakah, while keeping the rest of `text` in its OWN color!
+      if (chunks.isNotEmpty && color != chunks.last.color) {
+        final m = _leadingMarksRegex.firstMatch(text);
+        if (m != null) {
+          final marks = m.group(0)!;
+          final prev = chunks.removeLast();
+          chunks.add((text: '${prev.text}$marks', color: prev.color));
+          text = text.substring(m.end);
+          if (text.isEmpty) return;
+        }
       }
       if (chunks.isNotEmpty && chunks.last.color == color) {
         final prev = chunks.removeLast();
