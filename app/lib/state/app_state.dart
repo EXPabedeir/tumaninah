@@ -109,7 +109,7 @@ class AppState extends ChangeNotifier {
       tajweedMode = legacyEnabled ? TajweedDisplayMode.coloredOnly : TajweedDisplayMode.textOnly;
     }
     reciterId = _prefs.getString('reciterId') ?? 'husary_muallim';
-    playbackSpeed = (_prefs.getDouble('playbackSpeed') ?? 1.0).clamp(0.25, 1.5);
+    playbackSpeed = (_prefs.getDouble('playbackSpeed') ?? 1.0).clamp(0.25, 1.0);
     repeatCount = _prefs.getInt('repeatCount') ?? (persona == PersonaMode.kids ? 3 : 0);
     repeatPromptShown = _prefs.getBool('repeatPromptShown') ?? false;
     lastPage = _prefs.getInt('lastPage') ?? 1;
@@ -261,7 +261,7 @@ class AppState extends ChangeNotifier {
   }
 
   void setPlaybackSpeed(double speed) {
-    playbackSpeed = speed.clamp(0.25, 1.5);
+    playbackSpeed = speed.clamp(0.25, 1.0);
     _prefs.setDouble('playbackSpeed', playbackSpeed);
     notifyListeners();
   }

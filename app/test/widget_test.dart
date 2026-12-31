@@ -173,11 +173,21 @@ void main() {
     final rules = TajweedParser.extractRulesSummary('قُلْ هُوَ ٱللَّهُ أَحَ[q[د]ٌ [g[نّ]َارِ', colors: TumaColors.light, isAr: true);
     expect(rules.length, 2);
 
-    // Playback speed 0.25x..1.5x
+    // Playback speed capped at 1.0x (slow-down only: 0.25x..1.0x)
     state.setPlaybackSpeed(0.25);
     expect(state.playbackSpeed, 0.25);
     state.setPlaybackSpeed(0.75);
     expect(state.playbackSpeed, 0.75);
+    state.setPlaybackSpeed(1.5);
+    expect(state.playbackSpeed, 1.0);
+
+    // 604-page 15-line Madinah Mushaf map integrity + Tajweed word splitter
+    final linesJson = jsonDecode(File('assets/data/mushaf_lines.json').readAsStringSync()) as List<dynamic>;
+    expect(linesJson.length, 604);
+    expect((linesJson[12] as List<dynamic>).length, 15); // Page 13 has exact 15 lines!
+    final splitWords = TajweedParser.splitTajweedWords('قُلْ هُوَ [h:8078[ٱ]للَّهُ أَحَ[q[د]ٌ');
+    expect(splitWords.length, 4);
+    expect(splitWords.map((w) => w.map((t) => t.text).join()).join(' '), 'قُلۡ هُوَ ٱللَّهُ أَحَدٌ');
 
     // Sticky Notes, Ayah Highlights & Freehand Ink Strokes persistence
     state.setAyahNote(7, 'تدبّر عظيم');

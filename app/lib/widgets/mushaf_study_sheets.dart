@@ -512,7 +512,7 @@ class _WordByWordPlayerSheetState extends State<_WordByWordPlayerSheet> {
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      children: [0.25, 0.50, 0.75, 1.0, 1.25, 1.5].map((spd) {
+                      children: [0.25, 0.50, 0.75, 1.0].map((spd) {
                         final sel = (widget.state.playbackSpeed - spd).abs() < 0.01;
                         return Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 3),

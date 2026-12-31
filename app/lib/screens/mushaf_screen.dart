@@ -868,13 +868,13 @@ class _MushafScreenState extends State<MushafScreen> {
                   }).toList(),
                 ),
                 const SizedBox(height: 10),
-                // Playback Speed (0.25x, 0.50x, 0.75x, 1.0x, 1.25x, 1.5x)
+                // Playback Speed (0.25x, 0.50x, 0.75x, 1.0x — slow-down only, never speed up Quran!)
                 Row(
-                  children: [0.25, 0.50, 0.75, 1.0, 1.25, 1.5].map((spd) {
+                  children: [0.25, 0.50, 0.75, 1.0].map((spd) {
                     final sel = (widget.state.playbackSpeed - spd).abs() < 0.01;
                     return Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
                         child: InkWell(
                           onTap: () async {
                             widget.state.setPlaybackSpeed(spd);
@@ -891,9 +891,9 @@ class _MushafScreenState extends State<MushafScreen> {
                               border: Border.all(color: sel ? c.primary : c.borderSubtle),
                             ),
                             child: Text(
-                              '$spd×',
+                              spd == 1.0 ? (ar ? '١× (عادي)' : '1.0×') : '$spd×',
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: sel ? c.textOnPrimary : c.textSecondary),
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: sel ? c.textOnPrimary : c.textSecondary),
                             ),
                           ),
                         ),
@@ -940,7 +940,9 @@ class _MushafScreenState extends State<MushafScreen> {
                   scaleEnabled: !_penMode,
                   child: PageView.builder(
                     controller: _pageController,
-                    physics: (_isZoomed || _penMode) ? const NeverScrollableScrollPhysics() : null,
+                    physics: (_isZoomed || _penMode)
+                        ? const NeverScrollableScrollPhysics()
+                        : const PageScrollPhysics(),
                     itemCount: 604,
                     onPageChanged: (idx) {
                       final newPage = idx + 1;
@@ -1479,11 +1481,11 @@ class _MushafScreenState extends State<MushafScreen> {
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              // Quick Live Speed Tap Chip (cycles 0.25x -> 0.5x -> 0.75x -> 1.0x -> 1.25x -> 1.5x)
+                              // Quick Live Speed Tap Chip (cycles 1.0x -> 0.75x -> 0.50x -> 0.25x, never > 1.0x!)
                               InkWell(
                                 borderRadius: BorderRadius.circular(999),
                                 onTap: () async {
-                                  const speeds = [0.25, 0.50, 0.75, 1.0, 1.25, 1.5];
+                                  const speeds = [1.0, 0.75, 0.50, 0.25];
                                   final curIdx = speeds.indexWhere((s) => (s - widget.state.playbackSpeed).abs() < 0.01);
                                   final nextSpd = speeds[(curIdx + 1) % speeds.length];
                                   widget.state.setPlaybackSpeed(nextSpd);
@@ -1813,11 +1815,17 @@ class _MushafScreenState extends State<MushafScreen> {
       builder: (context, constraints) {
         final usableHeight = math.max(240.0, constraints.maxHeight - topPad - bottomPad - 32);
         final extraBadgesHeight = (pageNotesAyahs.isNotEmpty || pageMutashabihatAyahs.isNotEmpty) ? 32.0 : 0.0;
-        final fitSize = _computeAdaptivePageFontSize(
-          ayahs: ayahs,
-          width: math.min(constraints.maxWidth - 52, 626),
-          height: math.max(200.0, usableHeight - extraBadgesHeight - 48.0),
-        );
+        final pageLines = QuranRepository.instance.linesForPage(pageNum);
+        final useExact15Line = (widget.state.fontSize - 24.0).abs() <= 0.5 && pageLines.isNotEmpty;
+        final contentWidth = math.min(constraints.maxWidth - 52, 626).toDouble();
+        final contentHeight = math.max(200.0, usableHeight - extraBadgesHeight - 48.0);
+        final fitSize = useExact15Line
+            ? (contentHeight / (math.max(11, pageLines.length) * (widget.state.tajweedMode != TajweedDisplayMode.coloredOnly ? 2.25 : 1.98))).clamp(15.0, 25.0)
+            : _computeAdaptivePageFontSize(
+                ayahs: ayahs,
+                width: contentWidth,
+                height: contentHeight,
+              );
         final savedStrokes = widget.state.pageInkStrokes[pageNum] ?? const [];
 
         return Center(
@@ -1956,7 +1964,15 @@ class _MushafScreenState extends State<MushafScreen> {
                                         ),
                                       ),
 
-                                    ..._buildFullPageContent(c, ayahs, fontSize: fitSize),
+                                    if (useExact15Line)
+                                      ..._buildExact15LineMushafContent(
+                                        c,
+                                        pageLines: pageLines,
+                                        fontSize: fitSize,
+                                        availableWidth: contentWidth,
+                                      )
+                                    else
+                                      ..._buildFullPageContent(c, ayahs, fontSize: fitSize),
                                   ],
                                 ),
                                 // Ornamental Page Medallion Footer
@@ -2193,8 +2209,11 @@ class _MushafScreenState extends State<MushafScreen> {
       for (final a in copy) {
         final isAct = a.globalNumber == highlightedGlobal;
         final savedHighlightInt = widget.state.ayahHighlights[a.globalNumber];
-        final recognizer = TapGestureRecognizer()..onTap = () => _onTapAyah(a);
-        _recognizers.add(recognizer);
+        TapGestureRecognizer? recognizer;
+        if (!_touchLocked && !_penMode) {
+          recognizer = TapGestureRecognizer()..onTap = () => _onTapAyah(a);
+          _recognizers.add(recognizer);
+        }
 
         final int ayahStart = cursor;
 
@@ -2323,14 +2342,217 @@ class _MushafScreenState extends State<MushafScreen> {
     return widgets;
   }
 
-  Widget _surahOrnamentBanner(TumaColors c, AyahModel a) {
+  /// Renders the EXACT 15-line King Fahd Madinah Mushaf layout word-for-word and line-for-line
+  /// (every line begins and ends with the exact same word as the printed Mushaf!) for default
+  /// "Mushaf 100%" mode, while supporting Tajweed colors, inline written Tajweed labels above
+  /// exact words, Ayah tap-to-select, highlights, Hizb `۞`, and Sticky Notes / Mutashabihat!
+  List<Widget> _buildExact15LineMushafContent(
+    TumaColors c, {
+    required List<MushafPageLine> pageLines,
+    required double fontSize,
+    required double availableWidth,
+  }) {
+    final widgets = <Widget>[];
+    final highlightedGlobal = _selectedAyah?.globalNumber ?? _activeAyahGlobal;
+    final colorTajweed = widget.state.tajweedMode != TajweedDisplayMode.textOnly;
+    final showInlineLabels = widget.state.tajweedMode != TajweedDisplayMode.coloredOnly;
+    final lineHeight = showInlineLabels ? 2.24 : 1.92;
+    final activeHighlightColor = _isRepeatPause
+        ? c.accentGold.withValues(alpha: 0.19)
+        : c.accentGold.withValues(alpha: 0.12);
+
+    // Cache split Tajweed words per Ayah on this page so each Ayah is split only once
+    final wordsCache = <int, List<List<({String text, String? code})>>>{};
+    final shownSurahBanners = <int>{};
+
+    for (final line in pageLines) {
+      // Check if any segment on this line begins Ayah 1 of a Surah -> insert Surah ornament banner!
+      for (final seg in line.segments) {
+        final ayah = QuranRepository.instance.ayahByGlobal(seg.globalAyahNumber);
+        if (ayah != null && ayah.numberInSurah == 1 && seg.startWord == 0 && shownSurahBanners.add(ayah.surahNumber)) {
+          widgets.add(_surahOrnamentBanner(c, ayah, compact: true));
+        }
+      }
+
+      final spans = <InlineSpan>[];
+      int cursor = 0;
+      final highlightRanges = <({int start, int end, Color color})>[];
+      final tajweedLabels = <({int start, int end, String label, Color color})>[];
+
+      for (int sIdx = 0; sIdx < line.segments.length; sIdx++) {
+        final seg = line.segments[sIdx];
+        final ayah = QuranRepository.instance.ayahByGlobal(seg.globalAyahNumber);
+        if (ayah == null) continue;
+
+        final isAct = ayah.globalNumber == highlightedGlobal;
+        final savedHighlightInt = widget.state.ayahHighlights[ayah.globalNumber];
+        TapGestureRecognizer? recognizer;
+        if (!_touchLocked && !_penMode) {
+          recognizer = TapGestureRecognizer()..onTap = () => _onTapAyah(ayah);
+          _recognizers.add(recognizer);
+        }
+
+        final words = wordsCache.putIfAbsent(
+          ayah.globalNumber,
+          () => TajweedParser.splitTajweedWords(ayah.rawTajweedText),
+        );
+
+        final int segStartCursor = cursor;
+
+        // Add Hizb `۞` marker at the very beginning of a Hizb-quarter Ayah
+        if (seg.startWord == 0 && _isHizbQuarterStart(ayah)) {
+          const hizbMark = '۞ ';
+          cursor += hizbMark.length;
+          spans.add(TextSpan(
+            text: hizbMark,
+            style: TextStyle(
+              fontFamily: 'UthmanicHafs',
+              fontSize: fontSize * 0.88,
+              height: lineHeight,
+              color: c.accentGold,
+            ),
+            recognizer: recognizer,
+          ));
+        }
+
+        // Gather the exact slice of Tajweed words for this line
+        final safeStart = seg.startWord.clamp(0, words.length);
+        final safeEnd = seg.hasEndMarker
+            ? words.length // Always include any trailing words if this segment ends the Ayah
+            : seg.endWord.clamp(safeStart, words.length);
+
+        final sliceTokens = <({String text, String? code})>[];
+        for (int wIdx = safeStart; wIdx < safeEnd; wIdx++) {
+          if (wIdx > safeStart) {
+            sliceTokens.add((text: ' ', code: null));
+          }
+          sliceTokens.addAll(words[wIdx]);
+        }
+
+        final int textStart = cursor;
+        if (showInlineLabels && sliceTokens.isNotEmpty) {
+          final marks = TajweedParser.extractInlineMarksFromTokens(
+            sliceTokens,
+            colors: c,
+            isAr: widget.state.isAr,
+          );
+          for (final m in marks) {
+            tajweedLabels.add((
+              start: textStart + m.start,
+              end: textStart + m.end,
+              label: m.label,
+              color: colorTajweed ? m.color : c.textSecondary,
+            ));
+          }
+        }
+
+        final baseStyle = TextStyle(
+          fontFamily: 'UthmanicHafs',
+          fontSize: fontSize,
+          height: lineHeight,
+          color: c.textPrimary,
+          fontWeight: FontWeight.normal,
+        );
+
+        final parsedSpans = TajweedParser.spansFromTokens(
+          sliceTokens,
+          colors: c,
+          tajweedEnabled: colorTajweed,
+          baseStyle: baseStyle,
+        );
+
+        for (final sp in parsedSpans) {
+          final txt = sp.text ?? '';
+          cursor += txt.length;
+          spans.add(TextSpan(
+            text: txt,
+            style: sp.style,
+            recognizer: recognizer,
+          ));
+        }
+
+        if (seg.hasEndMarker) {
+          final hasNote = widget.state.showNotes && widget.state.ayahNotes.containsKey(ayah.globalNumber);
+          final hasMut = widget.state.showMutashabihat && MutashabihatService.instance.hasMatches(ayah);
+          final suffixBadges = '${hasNote ? '•' : ''}${hasMut ? '⇄' : ''}';
+          final marker = ' ﴿${TajweedParser.toArabicDigits(ayah.numberInSurah)}﴾$suffixBadges';
+          cursor += marker.length;
+          spans.add(TextSpan(
+            text: marker,
+            style: TextStyle(
+              fontFamily: 'UthmanicHafs',
+              fontSize: fontSize * 0.80,
+              height: lineHeight,
+              color: hasNote ? c.primary : c.accentGold,
+              fontWeight: FontWeight.bold,
+            ),
+            recognizer: recognizer,
+          ));
+        }
+
+        final int segEndCursor = cursor;
+        if (savedHighlightInt != null && segEndCursor > segStartCursor) {
+          highlightRanges.add((start: segStartCursor, end: segEndCursor, color: Color(savedHighlightInt)));
+        }
+        if (isAct && segEndCursor > segStartCursor) {
+          highlightRanges.add((start: segStartCursor, end: segEndCursor, color: activeHighlightColor));
+        }
+
+        if (sIdx < line.segments.length - 1) {
+          cursor += 1;
+          spans.add(const TextSpan(text: ' '));
+        }
+      }
+
+      if (spans.isEmpty) continue;
+      final lineSpan = TextSpan(children: spans);
+
+      widgets.add(
+        SizedBox(
+          width: availableWidth,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.center,
+            child: CustomPaint(
+              painter: highlightRanges.isNotEmpty
+                  ? _RoundedAyahHighlightPainter(
+                      textSpan: lineSpan,
+                      ranges: highlightRanges,
+                      singleLine: true,
+                    )
+                  : null,
+              foregroundPainter: tajweedLabels.isNotEmpty
+                  ? _InlineTajweedLabelsPainter(
+                      textSpan: lineSpan,
+                      labels: tajweedLabels,
+                      fontSize: fontSize,
+                      singleLine: true,
+                    )
+                  : null,
+              child: Text.rich(
+                lineSpan,
+                maxLines: 1,
+                softWrap: false,
+                textAlign: TextAlign.center,
+                textDirection: TextDirection.rtl,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return widgets;
+  }
+
+  Widget _surahOrnamentBanner(TumaColors c, AyahModel a, {bool compact = false}) {
     return Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 16),
+      padding: EdgeInsets.only(top: compact ? 4 : 10, bottom: compact ? 6 : 16),
       child: Column(
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+            padding: EdgeInsets.symmetric(vertical: compact ? 5 : 8, horizontal: 16),
             decoration: BoxDecoration(
               color: c.surfaceGold,
               borderRadius: BorderRadius.circular(14),
@@ -2339,16 +2561,16 @@ class _MushafScreenState extends State<MushafScreen> {
             child: Text(
               '❖   ${TajweedParser.cleanArabicTitle(a.surahNameAr)}   ❖',
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 20, fontWeight: FontWeight.bold, color: c.accentGold),
+              style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: compact ? 17 : 20, fontWeight: FontWeight.bold, color: c.accentGold),
             ),
           ),
           if (a.surahNumber != 1 && a.surahNumber != 9)
             Padding(
-              padding: const EdgeInsets.only(top: 14, bottom: 6),
+              padding: EdgeInsets.only(top: compact ? 6 : 14, bottom: compact ? 2 : 6),
               child: Text(
                 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 21, fontWeight: FontWeight.normal, color: c.primary, height: 1.5),
+                style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: compact ? 18 : 21, fontWeight: FontWeight.normal, color: c.primary, height: 1.4),
               ),
             ),
         ],
@@ -2413,19 +2635,22 @@ class _MushafScreenState extends State<MushafScreen> {
 class _RoundedAyahHighlightPainter extends CustomPainter {
   final TextSpan textSpan;
   final List<({int start, int end, Color color})> ranges;
+  final bool singleLine;
 
   _RoundedAyahHighlightPainter({
     required this.textSpan,
     required this.ranges,
+    this.singleLine = false,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final tp = TextPainter(
       text: textSpan,
-      textAlign: TextAlign.justify,
+      textAlign: singleLine ? TextAlign.center : TextAlign.justify,
       textDirection: TextDirection.rtl,
-    )..layout(minWidth: size.width, maxWidth: size.width);
+      maxLines: singleLine ? 1 : null,
+    )..layout(minWidth: singleLine ? 0 : size.width, maxWidth: singleLine ? double.infinity : size.width);
 
     for (final range in ranges) {
       final boxes = tp.getBoxesForSelection(
@@ -2479,20 +2704,23 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
   final TextSpan textSpan;
   final List<({int start, int end, String label, Color color})> labels;
   final double fontSize;
+  final bool singleLine;
 
   _InlineTajweedLabelsPainter({
     required this.textSpan,
     required this.labels,
     required this.fontSize,
+    this.singleLine = false,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final tp = TextPainter(
       text: textSpan,
-      textAlign: TextAlign.justify,
+      textAlign: singleLine ? TextAlign.center : TextAlign.justify,
       textDirection: TextDirection.rtl,
-    )..layout(minWidth: size.width, maxWidth: size.width);
+      maxLines: singleLine ? 1 : null,
+    )..layout(minWidth: singleLine ? 0 : size.width, maxWidth: singleLine ? double.infinity : size.width);
 
     final labelFontSize = (fontSize * 0.34).clamp(7.0, 10.5);
     final placedRects = <Rect>[];

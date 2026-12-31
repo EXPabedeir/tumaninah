@@ -101,6 +101,153 @@ class TajweedParser {
     return segments;
   }
 
+  static final RegExp _waqfOnlyToken = RegExp(r'^[\u06D6-\u06ED\u06DE\u06E9\u200C]+$');
+
+  /// Splits a raw Tajweed-tagged Ayah into individual words while preserving every
+  /// Tajweed color code across spaces and attaching standalone waqf marks (`ۚ`, `ۖ`, `۞`)
+  /// onto their neighboring word so word indices align 1:1 with the 15-line Madinah Mushaf.
+  static List<List<({String text, String? code})>> splitTajweedWords(String raw) {
+    final tokens = _tokenize(normalizeUthmani(raw));
+    final rawWords = <List<({String text, String? code})>>[];
+    var current = <({String text, String? code})>[];
+
+    for (final tok in tokens) {
+      final parts = tok.text.split(' ');
+      for (int i = 0; i < parts.length; i++) {
+        if (i > 0) {
+          if (current.isNotEmpty) {
+            rawWords.add(current);
+            current = [];
+          }
+        }
+        if (parts[i].isNotEmpty) {
+          current.add((text: parts[i], code: tok.code));
+        }
+      }
+    }
+    if (current.isNotEmpty) rawWords.add(current);
+
+    // Merge standalone waqf-only tokens onto the previous word (or next if at start, e.g. `۞`)
+    final merged = <List<({String text, String? code})>>[];
+    for (final w in rawWords) {
+      final plain = w.map((e) => e.text).join();
+      if (_waqfOnlyToken.hasMatch(plain)) {
+        if (merged.isNotEmpty) {
+          merged.last.add((text: ' ', code: null));
+          merged.last.addAll(w);
+        } else {
+          // Leading mark like `۞` — keep separate until next word arrives
+          merged.add(List.of(w));
+        }
+      } else {
+        if (merged.length == 1 && _waqfOnlyToken.hasMatch(merged.first.map((e) => e.text).join())) {
+          merged.first.add((text: ' ', code: null));
+          merged.first.addAll(w);
+        } else {
+          merged.add(List.of(w));
+        }
+      }
+    }
+    return merged;
+  }
+
+  /// Renders a pre-tokenized list of `(text, code)` segments into grapheme-safe [TextSpan]s.
+  static List<TextSpan> spansFromTokens(
+    List<({String text, String? code})> tokens, {
+    required TumaColors colors,
+    required bool tajweedEnabled,
+    required TextStyle baseStyle,
+  }) {
+    if (!tajweedEnabled) {
+      return [TextSpan(text: tokens.map((t) => t.text).join(), style: baseStyle)];
+    }
+    final chunks = <({String text, Color? color})>[];
+    void pushChunk(String text, Color? color) {
+      if (text.isEmpty) return;
+      if (chunks.isNotEmpty && color != chunks.last.color) {
+        final m = _leadingMarksRegex.firstMatch(text);
+        if (m != null) {
+          final marks = m.group(0)!;
+          final prev = chunks.removeLast();
+          chunks.add((text: '${prev.text}$marks', color: prev.color));
+          text = text.substring(m.end);
+          if (text.isEmpty) return;
+        }
+      }
+      if (chunks.isNotEmpty && chunks.last.color == color) {
+        final prev = chunks.removeLast();
+        chunks.add((text: '${prev.text}$text', color: color));
+      } else {
+        chunks.add((text: text, color: color));
+      }
+    }
+
+    for (final tok in tokens) {
+      final col = tok.code != null ? _colorForCode(tok.code!, colors) : null;
+      pushChunk(tok.text, col);
+    }
+
+    return chunks
+        .map((ch) => TextSpan(
+              text: ch.text,
+              style: ch.color == null ? baseStyle : baseStyle.copyWith(color: ch.color),
+            ))
+        .toList();
+  }
+
+  /// Extracts inline Tajweed micro-labels directly from a pre-tokenized segment slice.
+  static List<({int start, int end, String label, Color color})> extractInlineMarksFromTokens(
+    List<({String text, String? code})> tokens, {
+    required TumaColors colors,
+    required bool isAr,
+  }) {
+    final marks = <({int start, int end, String label, Color color})>[];
+    int cursor = 0;
+    for (final tok in tokens) {
+      final len = tok.text.length;
+      if (len == 0) continue;
+      final start = cursor;
+      final end = cursor + len;
+      cursor = end;
+      final code = tok.code;
+      if (code == null || code.isEmpty) continue;
+      final info = _inlineLabelForCode(code, colors, isAr);
+      if (info != null) {
+        marks.add((start: start, end: end, label: info.label, color: info.color));
+      }
+    }
+    return marks;
+  }
+
+  static ({String label, Color color})? _inlineLabelForCode(String code, TumaColors colors, bool isAr) {
+    switch (code) {
+      case 'a':
+      case 'w':
+        return (label: isAr ? 'إدغام(٢)' : 'Idgham', color: colors.tajweedIdgham);
+      case 'u':
+      case 'd':
+      case 'b':
+        return (label: isAr ? 'إدغام' : 'Idgham', color: colors.tajweedIdgham);
+      case 'g':
+        return (label: isAr ? 'غنّة(٢)' : 'Ghunnah', color: colors.tajweedIdgham);
+      case 'f':
+      case 'c':
+        return (label: isAr ? 'إخفاء(٢)' : 'Ikhfa', color: colors.tajweedIkhfa);
+      case 'i':
+        return (label: isAr ? 'إقلاب(٢)' : 'Iqlab', color: colors.tajweedIqlab);
+      case 'q':
+        return (label: isAr ? 'قلقلة' : 'Qalqalah', color: colors.tajweedQalqalah);
+      case 'm':
+        return (label: isAr ? 'مد(٦)' : 'Madd 6', color: colors.tajweedMadd);
+      case 'o':
+        return (label: isAr ? 'مد(٤-٥)' : 'Madd 4-5', color: colors.tajweedMadd);
+      case 'p':
+        return (label: isAr ? 'مد(٢-٤-٦)' : 'Madd', color: colors.tajweedMadd);
+      default:
+        return null;
+    }
+  }
+
   /// Strips all Tajweed markup brackets (including nested tags) and returns pure King Fahd Uthmani text.
   static String stripTags(String raw) {
     final norm = normalizeUthmani(raw);
