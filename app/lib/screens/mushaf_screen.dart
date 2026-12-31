@@ -676,21 +676,59 @@ class _MushafScreenState extends State<MushafScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.82),
       backgroundColor: c.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => AnimatedBuilder(
         animation: widget.state,
-        builder: (_, _) => Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99)))),
-                const SizedBox(height: 14),
-                Text(ar ? 'إعدادات القراءة والتجويد' : 'Reading & Tajweed Controls', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                const SizedBox(height: 16),
+        builder: (_, _) => SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Fixed Header with Drag Handle + Explicit Close (✕) Button
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(width: 44, height: 5, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99))),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        const SizedBox(width: 36),
+                        Expanded(
+                          child: Text(
+                            ar ? 'إعدادات القراءة والتجويد' : 'Reading & Tajweed Controls',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: c.textPrimary),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => Navigator.pop(ctx),
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: c.surfaceSubtle, shape: BoxShape.circle),
+                            child: Icon(Icons.close_rounded, size: 19, color: c.textPrimary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: c.borderSubtle),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
 
                 // 6 Clean Font Size Presets (Exact Mushaf Fit + 2 Extra-Large sizes!) + Live Preview
                 Text(ar ? 'حجم خط المصحف' : 'Mushaf Font Size', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textSecondary)),
@@ -903,6 +941,9 @@ class _MushafScreenState extends State<MushafScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+            ],
           ),
         ),
       ),
@@ -1798,10 +1839,11 @@ class _MushafScreenState extends State<MushafScreen> {
     }
 
     // Authentic Adaptive Full-Page Mushaf Layout inside a Luxury Printed Mushaf Double Frame!
-    // Default (fontSize 24.0) guarantees 100% exact single-screen Mushaf page fit (ZERO scroll!)
-    // so readers who memorize by page position see the full page at once!
-    final bottomPad = _isPlaying ? 120.0 : (_penMode ? 114.0 : (_dockCollapsed ? 18.0 : 80.0));
-    const topPad = 62.0;
+    // Expands dynamically when chrome is hidden so the Mushaf fills ~96% of the phone screen!
+    final bottomPad = !_showChrome
+        ? 6.0
+        : (_isPlaying ? 116.0 : (_penMode ? 112.0 : (_dockCollapsed ? 10.0 : 76.0)));
+    final topPad = _showChrome ? 58.0 : 6.0;
     final ar = widget.state.isAr;
     final firstAyah = ayahs.isNotEmpty ? ayahs.first : null;
     final pageNotesAyahs = widget.state.showNotes
@@ -1813,14 +1855,19 @@ class _MushafScreenState extends State<MushafScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final usableHeight = math.max(240.0, constraints.maxHeight - topPad - bottomPad - 32);
-        final extraBadgesHeight = (pageNotesAyahs.isNotEmpty || pageMutashabihatAyahs.isNotEmpty) ? 32.0 : 0.0;
+        final usableHeight = math.max(240.0, constraints.maxHeight - topPad - bottomPad);
+        final extraBadgesHeight = (pageNotesAyahs.isNotEmpty || pageMutashabihatAyahs.isNotEmpty) ? 28.0 : 0.0;
         final pageLines = QuranRepository.instance.linesForPage(pageNum);
         final useExact15Line = (widget.state.fontSize - 24.0).abs() <= 0.5 && pageLines.isNotEmpty;
-        final contentWidth = math.min(constraints.maxWidth - 52, 626).toDouble();
-        final contentHeight = math.max(200.0, usableHeight - extraBadgesHeight - 48.0);
+        final contentWidth = math.min(constraints.maxWidth - 36, 636).toDouble();
+        final contentHeight = math.max(220.0, usableHeight - extraBadgesHeight - 62.0);
+        final lineCount = math.max(11, pageLines.length);
+        final showWritten = widget.state.tajweedMode != TajweedDisplayMode.coloredOnly;
         final fitSize = useExact15Line
-            ? (contentHeight / (math.max(11, pageLines.length) * (widget.state.tajweedMode != TajweedDisplayMode.coloredOnly ? 2.25 : 1.98))).clamp(15.0, 25.0)
+            ? math.min(
+                (contentHeight / (lineCount * (showWritten ? 2.15 : 1.72))).clamp(17.5, 28.0),
+                (contentWidth / 15.6).clamp(18.0, 29.0),
+              )
             : _computeAdaptivePageFontSize(
                 ayahs: ayahs,
                 width: contentWidth,
@@ -1832,15 +1879,18 @@ class _MushafScreenState extends State<MushafScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 660),
             child: SingleChildScrollView(
-              physics: _penMode ? const NeverScrollableScrollPhysics() : const ClampingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(12, topPad, 12, bottomPad),
+              physics: (_penMode || useExact15Line) ? const NeverScrollableScrollPhysics() : const ClampingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(6, topPad, 6, bottomPad),
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: usableHeight),
+                constraints: BoxConstraints(
+                  minHeight: usableHeight,
+                  maxHeight: useExact15Line ? usableHeight : double.infinity,
+                ),
                 child: LayoutBuilder(
                   builder: (frameCtx, frameConstraints) {
                     return Stack(
                       children: [
-                        // Outer Ornamental Printed Mushaf Frame
+                        // Outer Ornamental Printed Mushaf Frame (full screen edge-to-edge!)
                         Container(
                           padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
@@ -1856,7 +1906,7 @@ class _MushafScreenState extends State<MushafScreen> {
                             ],
                           ),
                           child: Container(
-                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                             decoration: BoxDecoration(
                               color: c.canvas,
                               borderRadius: BorderRadius.circular(14),
@@ -1866,121 +1916,126 @@ class _MushafScreenState extends State<MushafScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    // Authentic Printed Mushaf Micro Header (Surah Name ↔ Juz & Hizb)
-                                    if (firstAyah != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(bottom: 4),
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text(
-                                              ar
-                                                  ? TajweedParser.cleanArabicTitle(firstAyah.surahNameAr)
-                                                  : firstAyah.surahNameEn,
-                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold),
-                                            ),
-                                            Text(
-                                              ar
-                                                  ? 'الجزء ${TajweedParser.toArabicDigits(firstAyah.juz)} • الحزب ${TajweedParser.toArabicDigits(((firstAyah.hizbQuarter - 1) ~/ 4) + 1)}'
-                                                  : 'Juz ${firstAyah.juz} • Hizb ${((firstAyah.hizbQuarter - 1) ~/ 4) + 1}',
-                                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: c.textSecondary),
-                                            ),
-                                          ],
+                                // Authentic Printed Mushaf Micro Header (Surah Name ↔ Juz & Hizb)
+                                if (firstAyah != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 2, left: 4, right: 4),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          ar
+                                              ? TajweedParser.cleanArabicTitle(firstAyah.surahNameAr)
+                                              : firstAyah.surahNameEn,
+                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold),
                                         ),
-                                      ),
+                                        Text(
+                                          ar
+                                              ? 'الجزء ${TajweedParser.toArabicDigits(firstAyah.juz)} • الحزب ${TajweedParser.toArabicDigits(((firstAyah.hizbQuarter - 1) ~/ 4) + 1)}'
+                                              : 'Juz ${firstAyah.juz} • Hizb ${((firstAyah.hizbQuarter - 1) ~/ 4) + 1}',
+                                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: c.textSecondary),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
 
-                                    // Compact Interactive Study Pills (Sticky Notes + Mutashabihat on this page)
-                                    if (pageNotesAyahs.isNotEmpty || pageMutashabihatAyahs.isNotEmpty)
-                                      Padding(
-                                        padding: const EdgeInsets.only(bottom: 6),
-                                        child: Wrap(
-                                          spacing: 6,
-                                          runSpacing: 6,
-                                          children: [
-                                            ...pageNotesAyahs.map((a) => InkWell(
-                                                  onTap: () => showStickyNoteDialog(context: context, ayah: a, state: widget.state),
+                                // Compact Interactive Study Pills (Sticky Notes + Mutashabihat on this page)
+                                if (pageNotesAyahs.isNotEmpty || pageMutashabihatAyahs.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: [
+                                        ...pageNotesAyahs.map((a) => InkWell(
+                                              onTap: () => showStickyNoteDialog(context: context, ayah: a, state: widget.state),
+                                              borderRadius: BorderRadius.circular(999),
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: c.surfaceGold,
                                                   borderRadius: BorderRadius.circular(999),
-                                                  child: Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                                                    decoration: BoxDecoration(
-                                                      color: c.surfaceGold,
-                                                      borderRadius: BorderRadius.circular(999),
-                                                      border: Border.all(color: c.accentGold.withValues(alpha: 0.45)),
+                                                  border: Border.all(color: c.accentGold.withValues(alpha: 0.45)),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Icon(Icons.sticky_note_2_rounded, size: 11, color: c.accentGold),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      ar
+                                                          ? 'ملاحظة آية ${TajweedParser.toArabicDigits(a.numberInSurah)}'
+                                                          : 'Note ${a.numberInSurah}',
+                                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.accentGold),
                                                     ),
-                                                    child: Row(
-                                                      mainAxisSize: MainAxisSize.min,
-                                                      children: [
-                                                        Icon(Icons.sticky_note_2_rounded, size: 12, color: c.accentGold),
-                                                        const SizedBox(width: 4),
-                                                        Text(
-                                                          ar
-                                                              ? 'ملاحظة آية ${TajweedParser.toArabicDigits(a.numberInSurah)}'
-                                                              : 'Note ${a.numberInSurah}',
-                                                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: c.accentGold),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                )),
-                                            if (pageMutashabihatAyahs.isNotEmpty)
-                                              InkWell(
-                                                onTap: () {
-                                                  final firstMatchAyah = pageMutashabihatAyahs.first;
-                                                  showMutashabihatDialog(
-                                                    context: context,
-                                                    ayah: firstMatchAyah,
-                                                    matches: MutashabihatService.instance.matchesFor(firstMatchAyah),
-                                                    state: widget.state,
-                                                    onJumpToPage: _jumpToPage,
-                                                  );
-                                                },
-                                                borderRadius: BorderRadius.circular(999),
-                                                child: Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                                                  decoration: BoxDecoration(
-                                                    color: c.surfaceEmerald,
-                                                    borderRadius: BorderRadius.circular(999),
-                                                    border: Border.all(color: c.primary.withValues(alpha: 0.35)),
-                                                  ),
-                                                  child: Row(
-                                                    mainAxisSize: MainAxisSize.min,
-                                                    children: [
-                                                      Icon(Icons.compare_arrows_rounded, size: 12, color: c.primary),
-                                                      const SizedBox(width: 4),
-                                                      Text(
-                                                        ar
-                                                            ? 'متشابهات (${TajweedParser.toArabicDigits(pageMutashabihatAyahs.length)})'
-                                                            : 'Similar (${pageMutashabihatAyahs.length})',
-                                                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: c.primary),
-                                                      ),
-                                                    ],
-                                                  ),
+                                                  ],
                                                 ),
                                               ),
-                                          ],
-                                        ),
-                                      ),
+                                            )),
+                                        if (pageMutashabihatAyahs.isNotEmpty)
+                                          InkWell(
+                                            onTap: () {
+                                              final firstMatchAyah = pageMutashabihatAyahs.first;
+                                              showMutashabihatDialog(
+                                                context: context,
+                                                ayah: firstMatchAyah,
+                                                matches: MutashabihatService.instance.matchesFor(firstMatchAyah),
+                                                state: widget.state,
+                                                onJumpToPage: _jumpToPage,
+                                              );
+                                            },
+                                            borderRadius: BorderRadius.circular(999),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: c.surfaceEmerald,
+                                                borderRadius: BorderRadius.circular(999),
+                                                border: Border.all(color: c.primary.withValues(alpha: 0.35)),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(Icons.compare_arrows_rounded, size: 11, color: c.primary),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    ar
+                                                        ? 'متشابهات (${TajweedParser.toArabicDigits(pageMutashabihatAyahs.length)})'
+                                                        : 'Similar (${pageMutashabihatAyahs.length})',
+                                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.primary),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
 
-                                    if (useExact15Line)
-                                      ..._buildExact15LineMushafContent(
+                                if (useExact15Line)
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: _buildExact15LineMushafContent(
                                         c,
                                         pageLines: pageLines,
                                         fontSize: fitSize,
                                         availableWidth: contentWidth,
-                                      )
-                                    else
-                                      ..._buildFullPageContent(c, ayahs, fontSize: fitSize),
-                                  ],
-                                ),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: _buildFullPageContent(c, ayahs, fontSize: fitSize),
+                                  ),
+
                                 // Ornamental Page Medallion Footer
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 8),
+                                  padding: const EdgeInsets.only(top: 4),
                                   child: Center(
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                                       decoration: BoxDecoration(
                                         color: c.surfaceGold,
                                         borderRadius: BorderRadius.circular(999),
@@ -1988,7 +2043,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                       ),
                                       child: Text(
                                         '❖  ${TajweedParser.toArabicDigits(pageNum)}  ❖',
-                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.accentGold),
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold),
                                       ),
                                     ),
                                   ),
@@ -2505,7 +2560,29 @@ class _MushafScreenState extends State<MushafScreen> {
       }
 
       if (spans.isEmpty) continue;
-      final lineSpan = TextSpan(children: spans);
+      final rawLineSpan = TextSpan(children: spans);
+
+      // Compute exact wordSpacing so every full line stretches edge-to-edge with crisp straight margins
+      // just like a real printed King Fahd Mushaf (while short Surah-ending lines stay naturally centered)!
+      final measureTp = TextPainter(
+        text: rawLineSpan,
+        maxLines: 1,
+        textDirection: TextDirection.rtl,
+      )..layout();
+
+      final plainLine = rawLineSpan.toPlainText();
+      final spaceCount = ' '.allMatches(plainLine).length;
+      double extraWordSpacing = 0.0;
+      if (spaceCount >= 3 && measureTp.width < availableWidth && measureTp.width >= availableWidth * 0.58) {
+        extraWordSpacing = ((availableWidth - measureTp.width) / spaceCount).clamp(0.0, 14.0);
+      }
+
+      final lineSpan = extraWordSpacing > 0.1
+          ? TextSpan(
+              style: TextStyle(wordSpacing: extraWordSpacing),
+              children: spans,
+            )
+          : rawLineSpan;
 
       widgets.add(
         SizedBox(
