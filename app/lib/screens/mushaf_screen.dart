@@ -1867,36 +1867,45 @@ class _MushafScreenState extends State<MushafScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final usableHeight = math.max(240.0, constraints.maxHeight - topPad - bottomPad);
+        final isLandscape = constraints.maxWidth > constraints.maxHeight;
+        final usableHeight = math.max(220.0, constraints.maxHeight - topPad - bottomPad);
         final extraBadgesHeight = (pageNotesAyahs.isNotEmpty || pageMutashabihatAyahs.isNotEmpty) ? 28.0 : 0.0;
         final pageLines = QuranRepository.instance.linesForPage(pageNum);
         final useExact15Line = (widget.state.fontSize - 24.0).abs() <= 0.5 && pageLines.isNotEmpty;
-        final contentWidth = math.min(constraints.maxWidth - 36, 636).toDouble();
+        // Portrait: fit all 15 lines inside one screen height (zero scroll).
+        // Landscape: fit to FULL screen width with big crisp text + smooth vertical scroll!
+        final fitVerticalToScreen = useExact15Line && !isLandscape;
+        final frameMaxWidth = isLandscape ? math.min(constraints.maxWidth - 20, 920.0) : 660.0;
+        final contentWidth = math.max(220.0, math.min(constraints.maxWidth - (isLandscape ? 48 : 36), frameMaxWidth - 24)).toDouble();
         final contentHeight = math.max(220.0, usableHeight - extraBadgesHeight - 62.0);
         final lineCount = math.max(11, pageLines.length);
         final showWritten = widget.state.tajweedMode != TajweedDisplayMode.coloredOnly;
         final fitSize = useExact15Line
-            ? math.min(
-                (contentHeight / (lineCount * (showWritten ? 2.15 : 1.72))).clamp(17.5, 28.0),
-                (contentWidth / 15.6).clamp(18.0, 29.0),
-              )
+            ? (isLandscape
+                // Landscape: size purely by width so every line is BIG & fills edge-to-edge!
+                ? (contentWidth / 19.5).clamp(24.0, 36.0)
+                // Portrait: size to fit both width and full-page vertical height
+                : math.min(
+                    (contentHeight / (lineCount * (showWritten ? 2.15 : 1.72))).clamp(17.5, 28.0),
+                    (contentWidth / 15.6).clamp(18.0, 29.0),
+                  ))
             : _computeAdaptivePageFontSize(
                 ayahs: ayahs,
                 width: contentWidth,
-                height: contentHeight,
+                height: isLandscape ? math.max(contentHeight, 560.0) : contentHeight,
               );
         final savedStrokes = widget.state.pageInkStrokes[pageNum] ?? const [];
 
         return Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 660),
+            constraints: BoxConstraints(maxWidth: frameMaxWidth),
             child: SingleChildScrollView(
-              physics: (_penMode || useExact15Line) ? const NeverScrollableScrollPhysics() : const ClampingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(6, topPad, 6, bottomPad),
+              physics: (_penMode || fitVerticalToScreen) ? const NeverScrollableScrollPhysics() : const ClampingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(isLandscape ? 10 : 6, topPad, isLandscape ? 10 : 6, bottomPad),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: usableHeight,
-                  maxHeight: useExact15Line ? usableHeight : double.infinity,
+                  maxHeight: fitVerticalToScreen ? usableHeight : double.infinity,
                 ),
                 child: LayoutBuilder(
                   builder: (frameCtx, frameConstraints) {
@@ -2041,7 +2050,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                     ),
                                   ),
 
-                                if (useExact15Line)
+                                if (fitVerticalToScreen)
                                   Expanded(
                                     child: Column(
                                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -2051,7 +2060,19 @@ class _MushafScreenState extends State<MushafScreen> {
                                         pageLines: pageLines,
                                         fontSize: fitSize,
                                         availableWidth: contentWidth,
+                                        expandLines: true,
                                       ),
+                                    ),
+                                  )
+                                else if (useExact15Line)
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: _buildExact15LineMushafContent(
+                                      c,
+                                      pageLines: pageLines,
+                                      fontSize: fitSize,
+                                      availableWidth: contentWidth,
+                                      expandLines: false,
                                     ),
                                   )
                                 else
@@ -2436,6 +2457,7 @@ class _MushafScreenState extends State<MushafScreen> {
     required List<MushafPageLine> pageLines,
     required double fontSize,
     required double availableWidth,
+    bool expandLines = true,
   }) {
     final widgets = <Widget>[];
     final highlightedGlobal = _selectedAyah?.globalNumber ?? _activeAyahGlobal;
@@ -2614,40 +2636,45 @@ class _MushafScreenState extends State<MushafScreen> {
             )
           : rawLineSpan;
 
-      widgets.add(
-        Expanded(
-          child: SizedBox(
-            width: availableWidth,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.center,
-              child: CustomPaint(
-                painter: highlightRanges.isNotEmpty
-                    ? _RoundedAyahHighlightPainter(
-                        textSpan: lineSpan,
-                        ranges: highlightRanges,
-                        singleLine: true,
-                      )
-                    : null,
-                foregroundPainter: tajweedLabels.isNotEmpty
-                    ? _InlineTajweedLabelsPainter(
-                        textSpan: lineSpan,
-                        labels: tajweedLabels,
-                        fontSize: fontSize,
-                        singleLine: true,
-                      )
-                    : null,
-                child: Text.rich(
-                  lineSpan,
-                  maxLines: 1,
-                  softWrap: false,
-                  textAlign: TextAlign.center,
-                  textDirection: TextDirection.rtl,
-                ),
-              ),
+      final lineBox = SizedBox(
+        width: availableWidth,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.center,
+          child: CustomPaint(
+            painter: highlightRanges.isNotEmpty
+                ? _RoundedAyahHighlightPainter(
+                    textSpan: lineSpan,
+                    ranges: highlightRanges,
+                    singleLine: true,
+                  )
+                : null,
+            foregroundPainter: tajweedLabels.isNotEmpty
+                ? _InlineTajweedLabelsPainter(
+                    textSpan: lineSpan,
+                    labels: tajweedLabels,
+                    fontSize: fontSize,
+                    singleLine: true,
+                  )
+                : null,
+            child: Text.rich(
+              lineSpan,
+              maxLines: 1,
+              softWrap: false,
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.rtl,
             ),
           ),
         ),
+      );
+
+      widgets.add(
+        expandLines
+            ? Expanded(child: lineBox)
+            : Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: lineBox,
+              ),
       );
     }
 
