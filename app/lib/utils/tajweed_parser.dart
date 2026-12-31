@@ -108,6 +108,61 @@ class TajweedParser {
     return tokens.map((t) => t.text).join();
   }
 
+  /// Extracts distinct human-readable Tajweed rule labels present in a raw Tajweed string,
+  /// paired with their theme color, for "Text Only" and "Colored + Text" Tajweed modes.
+  static List<({String label, Color color})> extractRulesSummary(
+    String raw, {
+    required TumaColors colors,
+    required bool isAr,
+  }) {
+    final tokens = _tokenize(normalizeUthmani(raw));
+    final seen = <String>{};
+    final result = <({String label, Color color})>[];
+
+    void addRule(String key, String arLabel, String enLabel, Color color) {
+      if (seen.add(key)) {
+        result.add((label: isAr ? arLabel : enLabel, color: color));
+      }
+    }
+
+    for (final tok in tokens) {
+      switch (tok.code) {
+        case 'a':
+        case 'w':
+          addRule('idgham_g', 'إدغام بغنّة', 'Idgham w/ Ghunnah', colors.tajweedIdgham);
+          break;
+        case 'u':
+        case 'd':
+        case 'b':
+          addRule('idgham_n', 'إدغام بغير غنّة', 'Idgham', colors.tajweedIdgham);
+          break;
+        case 'g':
+          addRule('ghunnah', 'غنّة حركتان', 'Ghunnah', colors.tajweedIdgham);
+          break;
+        case 'f':
+        case 'c':
+          addRule('ikhfa', 'إخفاء', 'Ikhfa', colors.tajweedIkhfa);
+          break;
+        case 'i':
+          addRule('iqlab', 'إقلاب', 'Iqlab', colors.tajweedIqlab);
+          break;
+        case 'q':
+          addRule('qalqalah', 'قلقلة', 'Qalqalah', colors.tajweedQalqalah);
+          break;
+        case 'm':
+          addRule('madd_l', 'مدّ لازم ٦ حركات', 'Madd Lazim (6)', colors.tajweedMadd);
+          break;
+        case 'o':
+          addRule('madd_o', 'مدّ واجب ٤-٥', 'Madd Wajib (4-5)', colors.tajweedMadd);
+          break;
+        case 'p':
+          addRule('madd_p', 'مدّ جائز ٢-٤-٦', 'Madd Jaiz', colors.tajweedMadd);
+          break;
+      }
+    }
+    return result;
+  }
+
   /// Converts a raw Tajweed-tagged ayah string into inline styled [TextSpan]s
   /// while supporting nested tags and guaranteeing Arabic combining marks
   /// are NEVER orphaned from their base letters and NEVER bleed color into plain words.

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tumaninah/models/quran_models.dart';
 import 'package:tumaninah/state/app_state.dart';
 import 'package:tumaninah/theme/app_theme.dart';
 import 'package:tumaninah/utils/tajweed_parser.dart';
@@ -138,5 +139,54 @@ void main() {
 
     expect(totalAyahs, 6236);
     expect(pages.length, 604);
+  });
+
+  test('v1.1.0 features: 16 reciters, word audio URL, 3 Tajweed modes, speed, notes, highlights & ink strokes', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState();
+    await state.init();
+
+    // 16 reciters including Abdul Basit Murattal & Mujawwad
+    expect(ReciterModel.all.length, greaterThanOrEqualTo(16));
+    expect(ReciterModel.all.any((r) => r.id == 'abdul_basit'), isTrue);
+    expect(ReciterModel.all.any((r) => r.id == 'abdul_basit_mujawwad'), isTrue);
+
+    // Word-by-word CDN audio URL format
+    const sampleAyah = AyahModel(
+      globalNumber: 1,
+      numberInSurah: 1,
+      surahNumber: 1,
+      surahNameAr: 'سورة الفاتحة',
+      surahNameEn: 'Al-Fatihah',
+      page: 1,
+      juz: 1,
+      hizbQuarter: 1,
+      rawTajweedText: 'بِسْمِ [h:1[ٱ]للَّهِ',
+    );
+    expect(sampleAyah.wordAudioUrl(2), 'https://audio.qurancdn.com/wbw/001_001_002.mp3');
+
+    // 3 Tajweed display modes + written rules summary
+    state.setTajweedMode(TajweedDisplayMode.textOnly);
+    expect(state.tajweedMode, TajweedDisplayMode.textOnly);
+    state.setTajweedMode(TajweedDisplayMode.coloredAndText);
+    expect(state.tajweedMode, TajweedDisplayMode.coloredAndText);
+    final rules = TajweedParser.extractRulesSummary('قُلْ هُوَ ٱللَّهُ أَحَ[q[د]ٌ [g[نّ]َارِ', colors: TumaColors.light, isAr: true);
+    expect(rules.length, 2);
+
+    // Playback speed 0.25x..1.5x
+    state.setPlaybackSpeed(0.25);
+    expect(state.playbackSpeed, 0.25);
+    state.setPlaybackSpeed(0.75);
+    expect(state.playbackSpeed, 0.75);
+
+    // Sticky Notes, Ayah Highlights & Freehand Ink Strokes persistence
+    state.setAyahNote(7, 'تدبّر عظيم');
+    expect(state.ayahNotes[7], 'تدبّر عظيم');
+    state.setAyahHighlight(7, 0x33C6A15B);
+    expect(state.ayahHighlights[7], 0x33C6A15B);
+    state.addPageInkStroke(1, {'color': 0x55C6A15B, 'width': 12.0, 'points': [[0.1, 0.2], [0.5, 0.6]]});
+    expect(state.pageInkStrokes[1]?.length, 1);
+    state.undoPageInkStroke(1);
+    expect(state.pageInkStrokes[1], isNull);
   });
 }

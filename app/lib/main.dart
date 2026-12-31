@@ -394,18 +394,24 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: isLandscape
           ? null
-          : NavigationBar(
-              selectedIndex: _tab,
-              backgroundColor: c.surface,
-              indicatorColor: c.surfaceEmerald,
-              onDestinationSelected: (i) => setState(() => _tab = i),
-              destinations: navItems
-                  .map((n) => NavigationDestination(
-                        icon: Icon(n.icon),
-                        selectedIcon: Icon(n.active, color: c.primary),
-                        label: n.label,
-                      ))
-                  .toList(),
+          : Container(
+              color: c.surface,
+              child: SafeArea(
+                top: false,
+                child: NavigationBar(
+                  selectedIndex: _tab,
+                  backgroundColor: c.surface,
+                  indicatorColor: c.surfaceEmerald,
+                  onDestinationSelected: (i) => setState(() => _tab = i),
+                  destinations: navItems
+                      .map((n) => NavigationDestination(
+                            icon: Icon(n.icon),
+                            selectedIcon: Icon(n.active, color: c.primary),
+                            label: n.label,
+                          ))
+                      .toList(),
+                ),
+              ),
             ),
     );
   }

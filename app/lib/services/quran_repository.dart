@@ -8,11 +8,13 @@ class QuranRepository {
   QuranRepository._();
 
   List<SurahModel> _surahs = [];
+  final List<AyahModel> _allAyahs = [];
   final Map<int, List<AyahModel>> _pages = {};
   bool _loaded = false;
 
   bool get isLoaded => _loaded;
   List<SurahModel> get surahs => _surahs;
+  List<AyahModel> get allAyahs => _allAyahs;
 
   Future<void> load() async {
     if (_loaded) return;
@@ -21,6 +23,7 @@ class QuranRepository {
     final surahList = decoded['surahs'] as List<dynamic>;
 
     final parsedSurahs = <SurahModel>[];
+    _allAyahs.clear();
     _pages.clear();
 
     for (final s in surahList) {
@@ -45,6 +48,7 @@ class QuranRepository {
           hizbQuarter: a['h'] as int,
         );
         ayahs.add(model);
+        _allAyahs.add(model);
         _pages.putIfAbsent(model.page, () => []).add(model);
       }
 

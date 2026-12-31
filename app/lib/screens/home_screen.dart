@@ -349,7 +349,7 @@ class HomeScreen extends StatelessWidget {
               ),
               SizedBox(height: isLandscape ? 12 : 18),
 
-              // Landscape / Tablet: 2-Column Bento Dashboard (Rich UX, zero wasted space!)
+              // Landscape / Tablet: Rich 2-Column Bento Dashboard (fills tablet height cleanly!)
               if (isLandscape)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -361,6 +361,74 @@ class HomeScreen extends StatelessWidget {
                           heroCard,
                           const SizedBox(height: 12),
                           ayahCard,
+                          const SizedBox(height: 12),
+                          // Khatmah Progress & Saved Study Annotations Card (fills tablet space purposefully!)
+                          TumaFadeSlide(
+                            delayMs: 280,
+                            child: Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: c.surface,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: c.borderSubtle),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          ar ? 'تقدّم الختمة الحالية' : 'Khatmah Progress',
+                                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          ar
+                                              ? 'صفحة ${TajweedParser.toArabicDigits(state.lastPage)} من ٦٠٤ (${TajweedParser.toArabicDigits(((state.lastPage / 604) * 100).round())}٪)'
+                                              : 'Page ${state.lastPage} of 604 (${((state.lastPage / 604) * 100).round()}%)',
+                                          style: TextStyle(fontSize: 11.5, color: c.primary, fontWeight: FontWeight.w600),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(99),
+                                          child: LinearProgressIndicator(
+                                            value: (state.lastPage / 604).clamp(0.0, 1.0),
+                                            minHeight: 7,
+                                            backgroundColor: c.surfaceSubtle,
+                                            color: c.primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  InkWell(
+                                    onTap: onOpenMushaf,
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                      decoration: BoxDecoration(color: c.surfaceGold, borderRadius: BorderRadius.circular(14)),
+                                      child: Column(
+                                        children: [
+                                          Text(
+                                            ar
+                                                ? '📌 ${TajweedParser.toArabicDigits(state.ayahNotes.length)} • ✏️ ${TajweedParser.toArabicDigits(state.ayahHighlights.length + state.pageInkStrokes.length)}'
+                                                : '📌 ${state.ayahNotes.length} • ✏️ ${state.ayahHighlights.length + state.pageInkStrokes.length}',
+                                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.primary),
+                                          ),
+                                          Text(
+                                            ar ? 'ملاحظات وتحديدات' : 'Notes & Ink',
+                                            style: TextStyle(fontSize: 10.5, color: c.textSecondary),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),

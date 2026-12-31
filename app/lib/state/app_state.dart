@@ -6,6 +6,7 @@ import '../services/widget_sync_service.dart';
 
 enum PersonaMode { kids, youth, seniors }
 enum MushafViewMode { verseByVerse, fullPage }
+enum TajweedDisplayMode { coloredOnly, textOnly, coloredAndText }
 
 class GiftItem {
   final String id;
@@ -52,12 +53,21 @@ class AppState extends ChangeNotifier {
   // Mushaf Preferences
   MushafViewMode mushafViewMode = MushafViewMode.fullPage;
   double fontSize = 24.0;
-  bool tajweedEnabled = true;
+  TajweedDisplayMode tajweedMode = TajweedDisplayMode.coloredOnly;
+  bool get tajweedEnabled => tajweedMode != TajweedDisplayMode.textOnly;
   String reciterId = 'husary_muallim';
+  double playbackSpeed = 1.0; // 0.25, 0.50, 0.75, 1.0, 1.25, 1.5
   int repeatCount = 0; // 0 = continuous recitation (no repeat); 3 in Kids mode
   bool repeatPromptShown = false;
   int lastPage = 1; // Starts on Surah Al-Fatiha (Page 1)
   List<int> bookmarkedPages = [1, 293, 562];
+
+  // Mutashabihat, Sticky Notes, Ayah Highlighter & Freehand Pen Ink
+  bool showMutashabihat = true;
+  bool showNotes = true;
+  Map<int, String> ayahNotes = {}; // globalAyahNumber -> note text
+  Map<int, int> ayahHighlights = {}; // globalAyahNumber -> color index (0..3)
+  Map<int, List<Map<String, dynamic>>> pageInkStrokes = {}; // pageNum -> normalized strokes
 
   // Adhkar & Daily Count Log
   List<DhikrItem> customAdhkar = [];
@@ -91,13 +101,41 @@ class AppState extends ChangeNotifier {
     final vmIdx = _prefs.getInt('mushafViewMode') ?? MushafViewMode.fullPage.index;
     mushafViewMode = MushafViewMode.values[vmIdx.clamp(0, 1)];
     fontSize = _prefs.getDouble('fontSize') ?? 24.0;
-    tajweedEnabled = _prefs.getBool('tajweedEnabled') ?? true;
+    final tmModeIdx = _prefs.getInt('tajweedMode');
+    if (tmModeIdx != null) {
+      tajweedMode = TajweedDisplayMode.values[tmModeIdx.clamp(0, TajweedDisplayMode.values.length - 1)];
+    } else {
+      final legacyEnabled = _prefs.getBool('tajweedEnabled') ?? true;
+      tajweedMode = legacyEnabled ? TajweedDisplayMode.coloredOnly : TajweedDisplayMode.textOnly;
+    }
     reciterId = _prefs.getString('reciterId') ?? 'husary_muallim';
+    playbackSpeed = (_prefs.getDouble('playbackSpeed') ?? 1.0).clamp(0.25, 1.5);
     repeatCount = _prefs.getInt('repeatCount') ?? (persona == PersonaMode.kids ? 3 : 0);
     repeatPromptShown = _prefs.getBool('repeatPromptShown') ?? false;
     lastPage = _prefs.getInt('lastPage') ?? 1;
     autoAdvance = _prefs.getBool('autoAdvance') ?? true;
     kidsPoints = _prefs.getInt('kidsPoints') ?? 65;
+    showMutashabihat = _prefs.getBool('showMutashabihat') ?? true;
+    showNotes = _prefs.getBool('showNotes') ?? true;
+
+    final notesRaw = _prefs.getString('ayahNotes');
+    if (notesRaw != null) {
+      final m = jsonDecode(notesRaw) as Map<String, dynamic>;
+      ayahNotes = m.map((k, v) => MapEntry(int.parse(k), v.toString()));
+    }
+    final hlRaw = _prefs.getString('ayahHighlights');
+    if (hlRaw != null) {
+      final m = jsonDecode(hlRaw) as Map<String, dynamic>;
+      ayahHighlights = m.map((k, v) => MapEntry(int.parse(k), v as int));
+    }
+    final inkRaw = _prefs.getString('pageInkStrokes');
+    if (inkRaw != null) {
+      final m = jsonDecode(inkRaw) as Map<String, dynamic>;
+      pageInkStrokes = m.map((k, v) => MapEntry(
+            int.parse(k),
+            (v as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList(),
+          ));
+    }
 
     final bmRaw = _prefs.getStringList('bookmarkedPages');
     if (bmRaw != null) {
@@ -166,13 +204,13 @@ class AppState extends ChangeNotifier {
     if (mode == PersonaMode.kids) {
       mushafViewMode = MushafViewMode.verseByVerse;
       fontSize = 28.0;
-      tajweedEnabled = true;
+      tajweedMode = TajweedDisplayMode.coloredAndText;
       reciterId = 'minshawi_murattal';
       repeatCount = 3;
     } else if (mode == PersonaMode.seniors) {
       mushafViewMode = MushafViewMode.verseByVerse;
       fontSize = 32.0;
-      tajweedEnabled = true;
+      tajweedMode = TajweedDisplayMode.coloredOnly;
       repeatCount = 0;
     } else {
       fontSize = 24.0;
@@ -180,6 +218,7 @@ class AppState extends ChangeNotifier {
     }
     _prefs.setInt('mushafViewMode', mushafViewMode.index);
     _prefs.setDouble('fontSize', fontSize);
+    _prefs.setInt('tajweedMode', tajweedMode.index);
     _prefs.setBool('tajweedEnabled', tajweedEnabled);
     _prefs.setString('reciterId', reciterId);
     _prefs.setInt('repeatCount', repeatCount);
@@ -204,16 +243,91 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setTajweedEnabled(bool val) {
-    tajweedEnabled = val;
-    _prefs.setBool('tajweedEnabled', val);
+  void setTajweedMode(TajweedDisplayMode mode) {
+    tajweedMode = mode;
+    _prefs.setInt('tajweedMode', mode.index);
+    _prefs.setBool('tajweedEnabled', tajweedEnabled);
     notifyListeners();
+  }
+
+  void setTajweedEnabled(bool val) {
+    setTajweedMode(val ? TajweedDisplayMode.coloredOnly : TajweedDisplayMode.textOnly);
   }
 
   void setReciter(String id) {
     reciterId = id;
     _prefs.setString('reciterId', id);
     notifyListeners();
+  }
+
+  void setPlaybackSpeed(double speed) {
+    playbackSpeed = speed.clamp(0.25, 1.5);
+    _prefs.setDouble('playbackSpeed', playbackSpeed);
+    notifyListeners();
+  }
+
+  void setShowMutashabihat(bool val) {
+    showMutashabihat = val;
+    _prefs.setBool('showMutashabihat', val);
+    notifyListeners();
+  }
+
+  void setShowNotes(bool val) {
+    showNotes = val;
+    _prefs.setBool('showNotes', val);
+    notifyListeners();
+  }
+
+  void setAyahNote(int globalAyah, String? note) {
+    final trimmed = (note ?? '').trim();
+    if (trimmed.isEmpty) {
+      ayahNotes.remove(globalAyah);
+    } else {
+      ayahNotes[globalAyah] = trimmed;
+    }
+    _prefs.setString('ayahNotes', jsonEncode(ayahNotes.map((k, v) => MapEntry(k.toString(), v))));
+    notifyListeners();
+  }
+
+  void setAyahHighlight(int globalAyah, int? colorIndex) {
+    if (colorIndex == null) {
+      ayahHighlights.remove(globalAyah);
+    } else {
+      ayahHighlights[globalAyah] = colorIndex;
+    }
+    _prefs.setString('ayahHighlights', jsonEncode(ayahHighlights.map((k, v) => MapEntry(k.toString(), v))));
+    notifyListeners();
+  }
+
+  void addPageInkStroke(int page, Map<String, dynamic> stroke) {
+    final existing = List<Map<String, dynamic>>.from(pageInkStrokes[page] ?? const []);
+    existing.add(stroke);
+    pageInkStrokes[page] = existing;
+    _savePageInk();
+    notifyListeners();
+  }
+
+  void undoPageInkStroke(int page) {
+    final existing = pageInkStrokes[page];
+    if (existing == null || existing.isEmpty) return;
+    final copy = List<Map<String, dynamic>>.from(existing)..removeLast();
+    if (copy.isEmpty) {
+      pageInkStrokes.remove(page);
+    } else {
+      pageInkStrokes[page] = copy;
+    }
+    _savePageInk();
+    notifyListeners();
+  }
+
+  void clearPageInkStrokes(int page) {
+    pageInkStrokes.remove(page);
+    _savePageInk();
+    notifyListeners();
+  }
+
+  void _savePageInk() {
+    _prefs.setString('pageInkStrokes', jsonEncode(pageInkStrokes.map((k, v) => MapEntry(k.toString(), v))));
   }
 
   void setRepeatCount(int count) {
