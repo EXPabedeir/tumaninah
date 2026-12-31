@@ -53,6 +53,8 @@ class _MushafScreenState extends State<MushafScreen> {
   bool _isZoomed = false;
   final Map<String, String> _prefetchedAudioFiles = {};
   Timer? _repeatTimer;
+  String? _hizbBannerText; // Whisper-quiet micro-pill in the top header (never covers Quran!)
+  Timer? _hizbBannerTimer;
 
   static const List<int> _ayahHighlightPalette = [
     0x33C6A15B, // Warm Gold
@@ -106,6 +108,7 @@ class _MushafScreenState extends State<MushafScreen> {
     }
     _recognizers.clear();
     _repeatTimer?.cancel();
+    _hizbBannerTimer?.cancel();
     _audioPlayer.dispose();
     _pageController.dispose();
     super.dispose();
@@ -161,10 +164,18 @@ class _MushafScreenState extends State<MushafScreen> {
           };
         }
         if (mounted) {
-          TumaToast.show(context, label, icon: Icons.auto_awesome_rounded);
+          _hizbBannerTimer?.cancel();
+          setState(() => _hizbBannerText = label);
+          _hizbBannerTimer = Timer(const Duration(milliseconds: 2400), () {
+            if (mounted) setState(() => _hizbBannerText = null);
+          });
         }
         return;
       }
+    }
+    if (_hizbBannerText != null && mounted) {
+      _hizbBannerTimer?.cancel();
+      setState(() => _hizbBannerText = null);
     }
   }
 
@@ -1839,10 +1850,11 @@ class _MushafScreenState extends State<MushafScreen> {
     }
 
     // Authentic Adaptive Full-Page Mushaf Layout inside a Luxury Printed Mushaf Double Frame!
-    // Expands dynamically when chrome is hidden so the Mushaf fills ~96% of the phone screen!
+    // When chrome is visible, ALWAYS reserve clean space for the top bar & bottom dock/orb so
+    // menus NEVER cover a single letter of the Quran. Tapping the page hides all chrome cleanly!
     final bottomPad = !_showChrome
         ? 6.0
-        : (_isPlaying ? 116.0 : (_penMode ? 112.0 : (_dockCollapsed ? 10.0 : 76.0)));
+        : (_isPlaying ? 116.0 : (_penMode ? 112.0 : 76.0));
     final topPad = _showChrome ? 58.0 : 6.0;
     final ar = widget.state.isAr;
     final firstAyah = ayahs.isNotEmpty ? ayahs.first : null;
@@ -1916,7 +1928,7 @@ class _MushafScreenState extends State<MushafScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                // Authentic Printed Mushaf Micro Header (Surah Name ↔ Juz & Hizb)
+                                // Authentic Printed Mushaf Micro Header (Surah Name ↔ Whisper Hizb Micro-Pill ↔ Juz & Hizb)
                                 if (firstAyah != null)
                                   Padding(
                                     padding: const EdgeInsets.only(bottom: 2, left: 4, right: 4),
@@ -1928,6 +1940,24 @@ class _MushafScreenState extends State<MushafScreen> {
                                               ? TajweedParser.cleanArabicTitle(firstAyah.surahNameAr)
                                               : firstAyah.surahNameEn,
                                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold),
+                                        ),
+                                        AnimatedSwitcher(
+                                          duration: const Duration(milliseconds: 240),
+                                          child: (_hizbBannerText != null && pageNum == _currentPage)
+                                              ? Container(
+                                                  key: ValueKey(_hizbBannerText),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1.5),
+                                                  decoration: BoxDecoration(
+                                                    color: c.surfaceGold,
+                                                    borderRadius: BorderRadius.circular(999),
+                                                    border: Border.all(color: c.accentGold.withValues(alpha: 0.45)),
+                                                  ),
+                                                  child: Text(
+                                                    _hizbBannerText!,
+                                                    style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.accentGold),
+                                                  ),
+                                                )
+                                              : const SizedBox.shrink(),
                                         ),
                                         Text(
                                           ar
@@ -2585,33 +2615,35 @@ class _MushafScreenState extends State<MushafScreen> {
           : rawLineSpan;
 
       widgets.add(
-        SizedBox(
-          width: availableWidth,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.center,
-            child: CustomPaint(
-              painter: highlightRanges.isNotEmpty
-                  ? _RoundedAyahHighlightPainter(
-                      textSpan: lineSpan,
-                      ranges: highlightRanges,
-                      singleLine: true,
-                    )
-                  : null,
-              foregroundPainter: tajweedLabels.isNotEmpty
-                  ? _InlineTajweedLabelsPainter(
-                      textSpan: lineSpan,
-                      labels: tajweedLabels,
-                      fontSize: fontSize,
-                      singleLine: true,
-                    )
-                  : null,
-              child: Text.rich(
-                lineSpan,
-                maxLines: 1,
-                softWrap: false,
-                textAlign: TextAlign.center,
-                textDirection: TextDirection.rtl,
+        Expanded(
+          child: SizedBox(
+            width: availableWidth,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.center,
+              child: CustomPaint(
+                painter: highlightRanges.isNotEmpty
+                    ? _RoundedAyahHighlightPainter(
+                        textSpan: lineSpan,
+                        ranges: highlightRanges,
+                        singleLine: true,
+                      )
+                    : null,
+                foregroundPainter: tajweedLabels.isNotEmpty
+                    ? _InlineTajweedLabelsPainter(
+                        textSpan: lineSpan,
+                        labels: tajweedLabels,
+                        fontSize: fontSize,
+                        singleLine: true,
+                      )
+                    : null,
+                child: Text.rich(
+                  lineSpan,
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.rtl,
+                ),
               ),
             ),
           ),
