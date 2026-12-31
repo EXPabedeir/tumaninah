@@ -108,6 +108,80 @@ class TajweedParser {
     return tokens.map((t) => t.text).join();
   }
 
+  /// Returns exact character offsets (relative to `stripTags(raw)`) and short Arabic/English
+  /// rule labels for every Tajweed rule in [raw], so we can paint crisp micro-labels
+  /// DIRECTLY ABOVE the exact Tajweed letters (just like printed Tajweed Mushafs!).
+  static List<({int start, int end, String label, Color color})> extractInlineRuleMarks(
+    String raw, {
+    required TumaColors colors,
+    required bool isAr,
+  }) {
+    final tokens = _tokenize(normalizeUthmani(raw));
+    final marks = <({int start, int end, String label, Color color})>[];
+    int cursor = 0;
+
+    for (final tok in tokens) {
+      final len = tok.text.length;
+      if (len == 0) continue;
+      final start = cursor;
+      final end = cursor + len;
+      cursor = end;
+
+      final code = tok.code;
+      if (code == null || code.isEmpty) continue;
+
+      String? label;
+      Color? color;
+      switch (code) {
+        case 'a':
+        case 'w':
+          label = isAr ? 'إدغام(٢)' : 'Idgham';
+          color = colors.tajweedIdgham;
+          break;
+        case 'u':
+        case 'd':
+        case 'b':
+          label = isAr ? 'إدغام' : 'Idgham';
+          color = colors.tajweedIdgham;
+          break;
+        case 'g':
+          label = isAr ? 'غنّة(٢)' : 'Ghunnah';
+          color = colors.tajweedIdgham;
+          break;
+        case 'f':
+        case 'c':
+          label = isAr ? 'إخفاء(٢)' : 'Ikhfa';
+          color = colors.tajweedIkhfa;
+          break;
+        case 'i':
+          label = isAr ? 'إقلاب(٢)' : 'Iqlab';
+          color = colors.tajweedIqlab;
+          break;
+        case 'q':
+          label = isAr ? 'قلقلة' : 'Qalqalah';
+          color = colors.tajweedQalqalah;
+          break;
+        case 'm':
+          label = isAr ? 'مد(٦)' : 'Madd 6';
+          color = colors.tajweedMadd;
+          break;
+        case 'o':
+          label = isAr ? 'مد(٤-٥)' : 'Madd 4-5';
+          color = colors.tajweedMadd;
+          break;
+        case 'p':
+          label = isAr ? 'مد(٢-٤-٦)' : 'Madd';
+          color = colors.tajweedMadd;
+          break;
+      }
+
+      if (label != null && color != null) {
+        marks.add((start: start, end: end, label: label, color: color));
+      }
+    }
+    return marks;
+  }
+
   /// Extracts distinct human-readable Tajweed rule labels present in a raw Tajweed string,
   /// paired with their theme color, for "Text Only" and "Colored + Text" Tajweed modes.
   static List<({String label, Color color})> extractRulesSummary(

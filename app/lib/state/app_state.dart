@@ -238,7 +238,7 @@ class AppState extends ChangeNotifier {
   }
 
   void setFontSize(double size) {
-    fontSize = size.clamp(18.0, 40.0);
+    fontSize = size.clamp(18.0, 52.0);
     _prefs.setDouble('fontSize', fontSize);
     notifyListeners();
   }
