@@ -3237,15 +3237,16 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
           text: '\u0653',
           style: TextStyle(
             fontFamily: 'UthmanicHafs',
-            fontSize: fontSize * 0.92,
+            fontSize: fontSize * 0.90,
             fontWeight: FontWeight.w700,
             color: m.color,
           ),
         ),
         textDirection: TextDirection.rtl,
       )..layout();
-      final yLift = m.isTatweel ? fontSize * 0.54 : fontSize * 0.44;
-      mp.paint(canvas, Offset(b.center.dx - mp.width * 0.5, b.top - yLift));
+      final yLift = m.isTatweel ? fontSize * 0.70 : fontSize * 0.62;
+      final xShift = m.isTatweel ? 0.0 : -fontSize * 0.05;
+      mp.paint(canvas, Offset(b.center.dx - mp.width * 0.5 + xShift, b.top - yLift));
     }
 
     final labelFontSize = (fontSize * 0.34).clamp(7.0, 10.5);
