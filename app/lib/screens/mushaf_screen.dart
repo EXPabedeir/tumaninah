@@ -1584,41 +1584,43 @@ class _MushafScreenState extends State<MushafScreen> {
                 ),
               ),
 
-            // Floating Liquid Glass Expanded Dock (only shown when expanded from footer circle — floats over footer strip ONLY, never shrinks page!)
+            // Floating Liquid Glass Expanded Dock — SLIM (38px) & FULL-WIDTH to align 1:1 with the footer strip!
+            // Never touches line 15 of the Quran!
             if (!_penMode && _selectedAyah == null && !_dockCollapsed)
             Positioned(
-              bottom: 10,
-              left: 14,
-              right: 14,
+              bottom: 13,
+              left: 18,
+              right: 18,
               child: Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: c.surface.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: c.accentGold.withValues(alpha: 0.45),
-                          width: 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.14),
-                            blurRadius: 22,
-                            offset: const Offset(0, 6),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 620),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      child: Container(
+                        height: 38,
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: c.surface.withValues(alpha: 0.96),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: c.accentGold.withValues(alpha: 0.55),
+                            width: 1.1,
                           ),
-                        ],
-                      ),
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        physics: const NeverScrollableScrollPhysics(),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.10),
+                              blurRadius: 14,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
                         child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            // Touch Lock toggle (universal for all users!)
+                            // Touch Lock toggle
                             _circleBtn(
                               c,
                               _touchLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
@@ -1641,10 +1643,9 @@ class _MushafScreenState extends State<MushafScreen> {
                               },
                               bg: _touchLocked ? c.surfaceGold : Colors.transparent,
                               iconColor: _touchLocked ? c.accentGold : c.textSecondary,
-                              size: 38,
+                              size: 32,
                               tooltip: ar ? 'قفل اللمس' : 'Touch Lock',
                             ),
-                            const SizedBox(width: 4),
                             // Pen / Highlighter Mode toggle
                             _circleBtn(
                               c,
@@ -1659,36 +1660,29 @@ class _MushafScreenState extends State<MushafScreen> {
                               },
                               bg: Colors.transparent,
                               iconColor: c.textSecondary,
-                              size: 38,
+                              size: 32,
                               tooltip: ar ? 'القلم والتظليل' : 'Pen & Highlighter',
                             ),
-                            const SizedBox(width: 6),
-                            // Primary Play / Stop Button with Breathing Aura
-                            TumaBreathingRing(
-                              active: _isPlaying,
-                              glowColor: _isRepeatPause ? c.accentGold : c.primary,
-                              padding: 3,
-                              child: TumaPressable(
-                                onTap: () {
-                                  if (_isPlaying) {
-                                    _stopAudio();
-                                  } else if (pageAyahs.isNotEmpty) {
-                                    _startPlaybackWithFirstTimeCheck(pageAyahs.first);
-                                  }
-                                },
-                                child: Container(
-                                  width: 44,
-                                  height: 44,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: _isPlaying ? c.danger : c.primary,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(_isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded, color: c.textOnPrimary, size: 22),
+                            // Primary Play / Stop Button (fits cleanly inside 38px slim dock!)
+                            TumaPressable(
+                              onTap: () {
+                                if (_isPlaying) {
+                                  _stopAudio();
+                                } else if (pageAyahs.isNotEmpty) {
+                                  _startPlaybackWithFirstTimeCheck(pageAyahs.first);
+                                }
+                              },
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: _isPlaying ? c.danger : c.primary,
+                                  shape: BoxShape.circle,
                                 ),
+                                child: Icon(_isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded, color: c.textOnPrimary, size: 19),
                               ),
                             ),
-                            const SizedBox(width: 6),
                             // Quick Font Size Cycle (24 -> 28 -> 34 -> 40 -> 46 -> 24)
                             TumaPressable(
                               onTap: () {
@@ -1697,17 +1691,17 @@ class _MushafScreenState extends State<MushafScreen> {
                                 widget.state.setFontSize(next);
                               },
                               child: Container(
-                                width: 38,
-                                height: 38,
+                                width: 32,
+                                height: 32,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: c.surfaceSubtle.withValues(alpha: 0.7),
+                                  color: c.surfaceSubtle.withValues(alpha: 0.75),
                                   shape: BoxShape.circle,
                                 ),
-                                child: Text('أ+', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.primary)),
+                                child: Text('أ+', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.primary)),
                               ),
                             ),
-                            const SizedBox(width: 4),
+                            // View mode toggle (Full Page / Verse by Verse)
                             _circleBtn(
                               c,
                               widget.state.mushafViewMode == MushafViewMode.fullPage ? Icons.view_agenda_outlined : Icons.menu_book_rounded,
@@ -1715,17 +1709,16 @@ class _MushafScreenState extends State<MushafScreen> {
                                 widget.state.mushafViewMode == MushafViewMode.fullPage ? MushafViewMode.verseByVerse : MushafViewMode.fullPage,
                               ),
                               bg: Colors.transparent,
-                              size: 38,
+                              size: 32,
                             ),
-                            const SizedBox(width: 2),
-                            // Collapse Dock back cleanly into the footer circle!
+                            // Collapse Dock back cleanly into the footer circles!
                             _circleBtn(
                               c,
-                              Icons.keyboard_arrow_down_rounded,
+                              Icons.close_rounded,
                               () => setState(() => _dockCollapsed = true),
-                              bg: c.surfaceSubtle.withValues(alpha: 0.6),
+                              bg: c.surfaceSubtle.withValues(alpha: 0.75),
                               iconColor: c.textSecondary,
-                              size: 34,
+                              size: 30,
                             ),
                           ],
                         ),
@@ -2020,14 +2013,17 @@ class _MushafScreenState extends State<MushafScreen> {
                                   ),
 
                                 // Integrated 3-Slot Footer Row (Play Circle ↔ Page Medallion ↔ Tools Circle!)
-                                // Zero page resize when opening/closing the Dock!
+                                // Fades cleanly when an expanded floating bar takes its exact 38px slot!
                                 Padding(
                                   padding: const EdgeInsets.only(top: 4),
                                   child: SizedBox(
-                                    height: 36,
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
+                                    height: 38,
+                                    child: AnimatedOpacity(
+                                      opacity: (_dockCollapsed && !_penMode && _selectedAyah == null) ? 1.0 : 0.0,
+                                      duration: const Duration(milliseconds: 160),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
                                         // Start Circle: Quick Play / Stop
                                         InkWell(
                                           onTap: () {
@@ -2099,6 +2095,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                           ),
                                         ),
                                       ],
+                                    ),
                                     ),
                                   ),
                                 ),
