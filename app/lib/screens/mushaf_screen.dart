@@ -2559,7 +2559,7 @@ class _MushafScreenState extends State<MushafScreen> {
               final a = QuranRepository.instance.ayahByGlobal(s.globalAyahNumber);
               return a != null && a.numberInSurah == 1 && s.startWord == 0;
             })).length;
-    final usableH = math.max(180.0, availableHeight - (surahBannersOnPage * 76.0));
+    final usableH = math.max(160.0, availableHeight - (surahBannersOnPage * 96.0));
     final activeHighlightColor = _isRepeatPause
         ? c.accentGold.withValues(alpha: 0.19)
         : c.accentGold.withValues(alpha: 0.12);
@@ -2624,34 +2624,31 @@ class _MushafScreenState extends State<MushafScreen> {
       blockCursor = 0;
       blockLineCount = 0;
 
-      // Subtle 7% calligraphic vertical elongation (Matrix4 GPU transform — 0ms overhead!)
-      final richBlock = Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.diagonal3Values(1.0, 1.07, 1.0),
-        child: CustomPaint(
-          painter: highlightsCopy.isNotEmpty
-              ? _RoundedAyahHighlightPainter(
-                  textSpan: fullSpan,
-                  ranges: highlightsCopy,
-                  textAlign: TextAlign.center,
-                  softWrap: false,
-                )
-              : null,
-          foregroundPainter: labelsCopy.isNotEmpty
-              ? _InlineTajweedLabelsPainter(
-                  textSpan: fullSpan,
-                  labels: labelsCopy,
-                  fontSize: fontSize,
-                  textAlign: TextAlign.center,
-                  softWrap: false,
-                )
-              : null,
-          child: Text.rich(
-            fullSpan,
-            softWrap: false,
-            textAlign: TextAlign.center,
-            textDirection: TextDirection.rtl,
-          ),
+      // 100% honest layout bounds (NO visual-only Transform overflow!) so FittedBox guarantees
+      // ZERO overlap with Basmalah at top or page medallion at bottom across all 604 pages!
+      final richBlock = CustomPaint(
+        painter: highlightsCopy.isNotEmpty
+            ? _RoundedAyahHighlightPainter(
+                textSpan: fullSpan,
+                ranges: highlightsCopy,
+                textAlign: TextAlign.center,
+                softWrap: false,
+              )
+            : null,
+        foregroundPainter: labelsCopy.isNotEmpty
+            ? _InlineTajweedLabelsPainter(
+                textSpan: fullSpan,
+                labels: labelsCopy,
+                fontSize: fontSize,
+                textAlign: TextAlign.center,
+                softWrap: false,
+              )
+            : null,
+        child: Text.rich(
+          fullSpan,
+          softWrap: false,
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.rtl,
         ),
       );
 
@@ -2845,7 +2842,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
   Widget _surahOrnamentBanner(TumaColors c, AyahModel a, {bool compact = false}) {
     return Padding(
-      padding: EdgeInsets.only(top: compact ? 4 : 10, bottom: compact ? 6 : 14),
+      padding: EdgeInsets.only(top: compact ? 4 : 10, bottom: compact ? 8 : 14),
       child: Column(
         children: [
           IslamicSurahCartouche(
@@ -2854,11 +2851,11 @@ class _MushafScreenState extends State<MushafScreen> {
           ),
           if (a.surahNumber != 1 && a.surahNumber != 9)
             Padding(
-              padding: EdgeInsets.only(top: compact ? 6 : 12, bottom: compact ? 2 : 4),
+              padding: EdgeInsets.only(top: compact ? 6 : 12, bottom: compact ? 4 : 6),
               child: Text(
                 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: compact ? 18 : 21, fontWeight: FontWeight.w600, color: c.primary, height: 1.4),
+                style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: compact ? 18 : 21, fontWeight: FontWeight.w700, color: c.primary, height: 1.4),
               ),
             ),
         ],

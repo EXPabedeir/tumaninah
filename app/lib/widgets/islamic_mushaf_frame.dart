@@ -36,7 +36,7 @@ class IslamicMushafPageFrame extends StatelessWidget {
             ? _OpeningIlluminationPainter(colors: c, isDark: isDark)
             : _StandardPageBorderPainter(colors: c, isDark: isDark),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(hInset, vInset * 0.9, hInset, vInset * 0.78),
+          padding: EdgeInsets.fromLTRB(hInset, vInset * 0.9, hInset, isOpeningSpread ? vInset * 0.95 : 24.0),
           child: child,
         ),
       ),
