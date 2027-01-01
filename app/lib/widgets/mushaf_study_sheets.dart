@@ -200,100 +200,128 @@ Future<void> showStickyNoteDialog({
 
   await showDialog<void>(
     context: context,
-    builder: (ctx) => Dialog(
-      backgroundColor: c.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: c.surfaceGold, borderRadius: BorderRadius.circular(12)),
-                    child: Icon(Icons.sticky_note_2_rounded, color: c.accentGold, size: 20),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          ar ? 'ملاحظة لاصقة على الآية' : 'Ayah Sticky Note',
-                          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: c.textPrimary),
-                        ),
-                        Text(
-                          ar
-                              ? '${TajweedParser.cleanArabicTitle(ayah.surahNameAr)} • آية ${TajweedParser.toArabicDigits(ayah.numberInSurah)}'
-                              : '${ayah.surahNameEn} • Ayah ${ayah.numberInSurah}',
-                          style: TextStyle(fontSize: 12, color: c.textSecondary),
-                        ),
-                      ],
+    builder: (ctx) {
+      final isLandscape = MediaQuery.orientationOf(ctx) == Orientation.landscape;
+      return Dialog(
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: isLandscape ? 16 : 20,
+          vertical: isLandscape ? 8 : 24,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: isLandscape ? 540 : 420),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(isLandscape ? 14 : 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(isLandscape ? 6 : 8),
+                      decoration: BoxDecoration(color: c.surfaceGold, borderRadius: BorderRadius.circular(12)),
+                      child: Icon(Icons.sticky_note_2_rounded, color: c.accentGold, size: isLandscape ? 18 : 20),
                     ),
-                  ),
-                  if (existing.isNotEmpty)
-                    IconButton(
-                      tooltip: ar ? 'حذف الملاحظة' : 'Delete note',
-                      onPressed: () {
-                        state.setAyahNote(ayah.globalNumber, null);
-                        Navigator.pop(ctx);
-                        TumaToast.show(context, ar ? 'تم حذف الملاحظة' : 'Note deleted', icon: Icons.delete_outline_rounded);
-                      },
-                      icon: Icon(Icons.delete_outline_rounded, color: c.danger),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ar ? 'ملاحظة لاصقة على الآية' : 'Ayah Sticky Note',
+                            style: TextStyle(fontSize: isLandscape ? 14 : 15.5, fontWeight: FontWeight.bold, color: c.textPrimary),
+                          ),
+                          Text(
+                            ar
+                                ? '${TajweedParser.cleanArabicTitle(ayah.surahNameAr)} • آية ${TajweedParser.toArabicDigits(ayah.numberInSurah)}'
+                                : '${ayah.surahNameEn} • Ayah ${ayah.numberInSurah}',
+                            style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                          ),
+                        ],
+                      ),
                     ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ctrl,
-                maxLines: 5,
-                minLines: 3,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: ar ? 'اكتب تدبّرك أو تنبيه حفظ أو قاعدة تجويد هنا...' : 'Write your reflection, memorization tip, or note...',
-                  filled: true,
-                  fillColor: c.canvas,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c.borderSubtle)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c.borderSubtle)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c.accentGold, width: 1.5)),
+                    if (existing.isNotEmpty)
+                      IconButton(
+                        tooltip: ar ? 'حذف الملاحظة' : 'Delete note',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          state.setAyahNote(ayah.globalNumber, null);
+                          Navigator.pop(ctx);
+                          TumaToast.show(context, ar ? 'تم حذف الملاحظة' : 'Note deleted', icon: Icons.delete_outline_rounded);
+                        },
+                        icon: Icon(Icons.delete_outline_rounded, color: c.danger),
+                      ),
+                    if (isLandscape) ...[
+                      const SizedBox(width: 4),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: c.primary,
+                          foregroundColor: c.textOnPrimary,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: () {
+                          state.setAyahNote(ayah.globalNumber, ctrl.text);
+                          Navigator.pop(ctx);
+                          TumaToast.show(context, ar ? 'تم حفظ الملاحظة على الآية ✓' : 'Sticky note saved ✓', icon: Icons.sticky_note_2_rounded);
+                        },
+                        icon: const Icon(Icons.check_rounded, size: 16),
+                        label: Text(ar ? 'حفظ' : 'Save', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ],
                 ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: Text(ar ? 'إلغاء' : 'Cancel', style: TextStyle(color: c.textSecondary)),
+                SizedBox(height: isLandscape ? 8 : 12),
+                TextField(
+                  controller: ctrl,
+                  maxLines: isLandscape ? 2 : 5,
+                  minLines: isLandscape ? 1 : 3,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    hintText: ar ? 'اكتب تدبّرك أو تنبيه حفظ أو قاعدة تجويد هنا...' : 'Write your reflection, memorization tip, or note...',
+                    filled: true,
+                    fillColor: c.canvas,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: isLandscape ? 10 : 14),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c.borderSubtle)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c.borderSubtle)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c.accentGold, width: 1.5)),
                   ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: c.primary,
-                      foregroundColor: c.textOnPrimary,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    onPressed: () {
-                      state.setAyahNote(ayah.globalNumber, ctrl.text);
-                      Navigator.pop(ctx);
-                      TumaToast.show(context, ar ? 'تم حفظ الملاحظة على الآية ✓' : 'Sticky note saved ✓', icon: Icons.sticky_note_2_rounded);
-                    },
-                    icon: const Icon(Icons.check_rounded, size: 18),
-                    label: Text(ar ? 'حفظ' : 'Save', style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+                if (!isLandscape) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(ar ? 'إلغاء' : 'Cancel', style: TextStyle(color: c.textSecondary)),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: c.primary,
+                          foregroundColor: c.textOnPrimary,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: () {
+                          state.setAyahNote(ayah.globalNumber, ctrl.text);
+                          Navigator.pop(ctx);
+                          TumaToast.show(context, ar ? 'تم حفظ الملاحظة على الآية ✓' : 'Sticky note saved ✓', icon: Icons.sticky_note_2_rounded);
+                        },
+                        icon: const Icon(Icons.check_rounded, size: 18),
+                        label: Text(ar ? 'حفظ' : 'Save', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
 

@@ -127,7 +127,7 @@ void main() {
         expect(stripped.contains('\u0672'), isFalse, reason: 'Unnormalized U+0672 in ${s['n']}:${m['n']}');
         expect(stripped.contains('\u06DF'), isFalse, reason: 'Unnormalized U+06DF in ${s['n']}:${m['n']}');
         expect(stripped.contains('\u06ED'), isFalse, reason: 'Unnormalized low Iqlab meem U+06ED in ${s['n']}:${m['n']}');
-        expect(stripped.contains('\u0670\u0653'), isFalse, reason: 'Colliding dagger-alif + madd U+0670+U+0653 in ${s['n']}:${m['n']}');
+        expect(stripped.contains('\u0670\u06E4'), isFalse, reason: 'Broken flat-bar U+06E4 after dagger-alif in ${s['n']}:${m['n']}');
 
         final spans = TajweedParser.parse(
           rawText,

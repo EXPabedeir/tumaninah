@@ -43,16 +43,13 @@ class TajweedParser {
   /// Normalizes AlQuran Cloud `quran-tajweed` Unicode quirks into 100% authentic
   /// King Fahd Complex (مصحف الحرم المكي / المدينة) Uthmani codepoints for `UthmanicHafs1Ver18.ttf`:
   /// - `U+0672` (`ٲ` dotted-circle in KFGQPC v18) -> `U+0670` (`ٰ` authentic dagger-alif)
-  /// - `U+0670 U+0653` (`ٰٓ` Madd colliding under Dagger-Alif in v18) -> `U+0670 U+06E4` (`ٰۤ` Small High Madda ABOVE Dagger-Alif!)
+  /// - Keeps `U+0653` (`ٓ` authentic wavy Quranic Maddah) intact (never mapped to flat-bar `U+06E4`)
   /// - `U+06ED` (`ۭ` low Iqlab meem clipped under kasrah in v18) -> `U+06E2` (`ۢ` crisp Small High Iqlab Meem ABOVE letter!)
   /// - `U+06DF` (`۟` dotted-circle in KFGQPC v18) & silent alif `اْ` -> `U+0652` (clean rounded zero الصفر المستدير)
   /// - Regular sukoon `ْ` (`U+0652`) -> `ۡ` (`U+06E1` authentic Madinah Mushaf رأس الحاء الصغيرة)
-  static final RegExp _daggerAlifMaddAcrossTag = RegExp(r'\u0670(\]*)\u0653');
-
   static String normalizeUthmani(String input) {
     return input
         .replaceAll('\u0672', '\u0670')
-        .replaceAllMapped(_daggerAlifMaddAcrossTag, (m) => '\u0670${m.group(1)}\u06E4')
         .replaceAll('\u06ED', '\u06E2')
         .replaceAll('\u06DF', '\uE001')
         .replaceAll('\u0627\u0652', '\u0627\uE001')
