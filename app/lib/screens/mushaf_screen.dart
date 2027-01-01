@@ -2664,11 +2664,12 @@ class _MushafScreenState extends State<MushafScreen> {
         textDirection: TextDirection.rtl,
       )..layout();
 
-      final plainLine = rawLineSpan.toPlainText();
+      final plainLine = rawLineSpan.toPlainText().trim();
       final spaceCount = ' '.allMatches(plainLine).length;
       double extraWordSpacing = 0.0;
-      if (spaceCount >= 3 && measureTp.width < availableWidth && measureTp.width >= availableWidth * 0.58) {
-        extraWordSpacing = ((availableWidth - measureTp.width) / spaceCount).clamp(0.0, 14.0);
+      if (spaceCount >= 3 && measureTp.width < availableWidth && measureTp.width >= availableWidth * 0.45) {
+        final maxSpread = (fontSize * 1.65).clamp(18.0, 56.0);
+        extraWordSpacing = ((availableWidth - measureTp.width) / spaceCount).clamp(0.0, maxSpread);
       }
 
       final lineSpan = extraWordSpacing > 0.1
