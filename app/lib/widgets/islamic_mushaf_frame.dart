@@ -137,6 +137,255 @@ class IslamicSurahCartouche extends StatelessWidget {
   }
 }
 
+/// Rich Illuminated Top/Bottom Ornamental Panel for Pages 1 & 2 (just like classic
+/// 3-panel printed Madinah Mushafs — fills top & bottom with lush Emerald & Gold filigree!).
+class IslamicOpeningPanel extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final double height;
+
+  const IslamicOpeningPanel({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.height = 86,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TumaColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return RepaintBoundary(
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: CustomPaint(
+          painter: _OpeningPanelPainter(colors: c, isDark: isDark),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'UthmanicHafs',
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                    color: c.primary,
+                    height: 1.25,
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                      color: c.accentGold,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ornate Center Spandrel Frame wrapping the Quran text block on Pages 1 & 2
+/// (Al-Fatihah & Al-Baqarah opening) so the Surah sits majestically centered!
+class IslamicOpeningCenterFrame extends StatelessWidget {
+  final Widget child;
+
+  const IslamicOpeningCenterFrame({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TumaColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _OpeningCenterFramePainter(colors: c, isDark: isDark),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class _OpeningPanelPainter extends CustomPainter {
+  final TumaColors colors;
+  final bool isDark;
+
+  const _OpeningPanelPainter({required this.colors, required this.isDark});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final emerald = colors.primary;
+    final gold = colors.accentGold;
+
+    // Outer rich emerald-tinted illumination panel
+    final outer = RRect.fromRectAndRadius(Rect.fromLTWH(2, 2, w - 4, h - 4), const Radius.circular(14));
+    canvas.drawRRect(outer, Paint()..color = emerald.withValues(alpha: isDark ? 0.22 : 0.12));
+    canvas.drawRRect(
+      outer,
+      Paint()
+        ..color = emerald.withValues(alpha: 0.72)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
+    // Inner double gold rule
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(6, 6, w - 12, h - 12), const Radius.circular(10)),
+      Paint()
+        ..color = gold.withValues(alpha: 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1,
+    );
+
+    // Geometric lattice background pattern inside the panel
+    final latticePaint = Paint()
+      ..color = gold.withValues(alpha: isDark ? 0.24 : 0.26)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+    const step = 16.0;
+    for (double x = 14; x < w - 14; x += step) {
+      for (double y = 14; y < h - 14; y += step) {
+        _drawDiamond(canvas, Offset(x, y), 6.0, 6.0, latticePaint);
+      }
+    }
+
+    // 4 ornate corner rosettes inside the panel
+    final starFill = Paint()..color = colors.surfaceGold;
+    final starStroke = Paint()
+      ..color = emerald.withValues(alpha: 0.82)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+    final dot = Paint()..color = gold;
+    for (final pt in [
+      const Offset(18, 18),
+      Offset(w - 18, 18),
+      Offset(18, h - 18),
+      Offset(w - 18, h - 18),
+    ]) {
+      _drawEightPointStar(canvas, pt, 8.5, starFill, starStroke);
+      canvas.drawCircle(pt, 2.2, dot);
+    }
+
+    // Center scalloped parchment cartouche for calligraphic title
+    final cartW = (w * 0.62).clamp(150.0, 290.0);
+    final cartH = (h * 0.64).clamp(44.0, 66.0);
+    final cartRect = Rect.fromCenter(center: Offset(w * 0.5, h * 0.5), width: cartW, height: cartH);
+    final cartRRect = RRect.fromRectAndRadius(cartRect, Radius.circular(cartH * 0.5));
+    canvas.drawRRect(cartRRect, Paint()..color = colors.canvas);
+    canvas.drawRRect(
+      cartRRect,
+      Paint()
+        ..color = gold
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(cartRect.deflate(3), Radius.circular(cartH * 0.5)),
+      Paint()
+        ..color = emerald.withValues(alpha: 0.45)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8,
+    );
+
+    // Side finial stars flanking the central cartouche
+    for (final cx in [cartRect.left - 14, cartRect.right + 14]) {
+      if (cx > 26 && cx < w - 26) {
+        _drawEightPointStar(canvas, Offset(cx, h * 0.5), 7.0, starFill, starStroke);
+        canvas.drawCircle(Offset(cx, h * 0.5), 2.0, dot);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _OpeningPanelPainter old) => old.isDark != isDark;
+}
+
+class _OpeningCenterFramePainter extends CustomPainter {
+  final TumaColors colors;
+  final bool isDark;
+
+  const _OpeningCenterFramePainter({required this.colors, required this.isDark});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final emerald = colors.primary;
+    final gold = colors.accentGold;
+
+    // Double ornamental frame around the Surah text
+    final outer = RRect.fromRectAndRadius(Rect.fromLTWH(2, 2, w - 4, h - 4), const Radius.circular(14));
+    canvas.drawRRect(outer, Paint()..color = colors.canvas);
+    canvas.drawRRect(
+      outer,
+      Paint()
+        ..color = emerald.withValues(alpha: 0.65)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(6, 6, w - 12, h - 12), const Radius.circular(10)),
+      Paint()
+        ..color = gold.withValues(alpha: 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0,
+    );
+
+    // 4 Corner Arabesque Spandrel Flourishes
+    final spandrelFill = Paint()..color = emerald.withValues(alpha: isDark ? 0.20 : 0.11);
+    final spandrelStroke = Paint()
+      ..color = gold.withValues(alpha: 0.85)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    const sp = 28.0;
+
+    final corners = [
+      Path()..moveTo(6, 6)..lineTo(6 + sp, 6)..quadraticBezierTo(6 + sp * 0.45, 6 + sp * 0.45, 6, 6 + sp)..close(),
+      Path()..moveTo(w - 6, 6)..lineTo(w - 6 - sp, 6)..quadraticBezierTo(w - 6 - sp * 0.45, 6 + sp * 0.45, w - 6, 6 + sp)..close(),
+      Path()..moveTo(6, h - 6)..lineTo(6 + sp, h - 6)..quadraticBezierTo(6 + sp * 0.45, h - 6 - sp * 0.45, 6, h - 6 - sp)..close(),
+      Path()..moveTo(w - 6, h - 6)..lineTo(w - 6 - sp, h - 6)..quadraticBezierTo(w - 6 - sp * 0.45, h - 6 - sp * 0.45, w - 6, h - 6 - sp)..close(),
+    ];
+    for (final p in corners) {
+      canvas.drawPath(p, spandrelFill);
+      canvas.drawPath(p, spandrelStroke);
+    }
+
+    // Corner stars
+    final starFill = Paint()..color = colors.surfaceGold;
+    final starStroke = Paint()
+      ..color = emerald.withValues(alpha: 0.78)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.85;
+    for (final pt in [
+      const Offset(14, 14),
+      Offset(w - 14, 14),
+      Offset(14, h - 14),
+      Offset(w - 14, h - 14),
+    ]) {
+      _drawEightPointStar(canvas, pt, 5.2, starFill, starStroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _OpeningCenterFramePainter old) => old.isDark != isDark;
+}
+
 /// Helper to draw an 8-point Islamic star (Rub el Hizb / Khatam) centered at [center].
 void _drawEightPointStar(Canvas canvas, Offset center, double radius, Paint fillPaint, Paint strokePaint) {
   final path = Path();

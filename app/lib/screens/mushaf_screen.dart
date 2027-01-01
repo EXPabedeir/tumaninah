@@ -1927,7 +1927,62 @@ class _MushafScreenState extends State<MushafScreen> {
                                     ),
                                   ),
 
-                                if (fitVerticalToScreen)
+                                if (isOpeningSpread && fitVerticalToScreen)
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        IslamicOpeningPanel(
+                                          title: pageNum == 1 ? 'سورة الفاتحة' : 'سورة البقرة',
+                                          subtitle: pageNum == 1 ? 'مكية • آياتها سبع' : 'مدنية • آياتها ٢٨٦',
+                                          height: (contentHeight * 0.17).clamp(72.0, 108.0),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Expanded(
+                                          child: IslamicOpeningCenterFrame(
+                                            child: Center(
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                                children: [
+                                                  if (pageNum == 2)
+                                                    Padding(
+                                                      padding: const EdgeInsets.only(bottom: 8),
+                                                      child: Text(
+                                                        'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
+                                                        textAlign: TextAlign.center,
+                                                        style: TextStyle(
+                                                          fontFamily: 'UthmanicHafs',
+                                                          fontSize: 21,
+                                                          fontWeight: FontWeight.w600,
+                                                          color: c.primary,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ..._buildExact15LineMushafContent(
+                                                    c,
+                                                    pageLines: pageLines,
+                                                    fontSize: (fitSize * 1.05).clamp(20.0, 28.0),
+                                                    availableWidth: contentWidth - 28,
+                                                    availableHeight: contentHeight * 0.56,
+                                                    expandLines: false,
+                                                    skipSurahBanner: true,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        IslamicOpeningPanel(
+                                          title: pageNum == 1 ? 'فاتحة الكتاب' : 'الجزء الأول',
+                                          subtitle: pageNum == 1 ? 'السبع المثاني والقرآن العظيم' : 'المصحف الشريف • طمأنينة',
+                                          height: (contentHeight * 0.16).clamp(68.0, 100.0),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                else if (fitVerticalToScreen)
                                   Expanded(
                                     child: Column(
                                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -2487,20 +2542,19 @@ class _MushafScreenState extends State<MushafScreen> {
     required double availableWidth,
     required double availableHeight,
     bool expandLines = true,
+    bool skipSurahBanner = false,
   }) {
     final widgets = <Widget>[];
     final highlightedGlobal = _selectedAyah?.globalNumber ?? _activeAyahGlobal;
     final colorTajweed = widget.state.tajweedMode != TajweedDisplayMode.textOnly;
     final showInlineLabels = widget.state.tajweedMode != TajweedDisplayMode.coloredOnly;
-    final surahBannersOnPage = pageLines.where((l) => l.segments.any((s) {
-          final a = QuranRepository.instance.ayahByGlobal(s.globalAyahNumber);
-          return a != null && a.numberInSurah == 1 && s.startWord == 0;
-        })).length;
+    final surahBannersOnPage = skipSurahBanner
+        ? 0
+        : pageLines.where((l) => l.segments.any((s) {
+              final a = QuranRepository.instance.ayahByGlobal(s.globalAyahNumber);
+              return a != null && a.numberInSurah == 1 && s.startWord == 0;
+            })).length;
     final usableH = math.max(180.0, availableHeight - (surahBannersOnPage * 76.0));
-    final computedLineHeight = expandLines
-        ? (usableH / (math.max(10, pageLines.length) * fontSize)).clamp(showInlineLabels ? 2.15 : 1.85, 2.55)
-        : (showInlineLabels ? 2.24 : 1.92);
-    final lineHeight = computedLineHeight;
     final activeHighlightColor = _isRepeatPause
         ? c.accentGold.withValues(alpha: 0.19)
         : c.accentGold.withValues(alpha: 0.12);
@@ -2538,6 +2592,12 @@ class _MushafScreenState extends State<MushafScreen> {
       if (est > maxLineEstWidth) maxLineEstWidth = est;
     }
     final targetLineWidth = maxLineEstWidth;
+    // Compensate vertical lineHeight by widthScale so when FittedBox scales down horizontally,
+    // the 15 lines STILL fill 100% of the vertical height from top to bottom (ZERO empty gap)!
+    final widthScale = (targetLineWidth / math.max(120.0, availableWidth)).clamp(1.0, 1.38);
+    final lineHeight = expandLines
+        ? ((usableH * widthScale) / (math.max(10, pageLines.length) * fontSize)).clamp(showInlineLabels ? 2.15 : 1.92, 3.10)
+        : (showInlineLabels ? 2.15 : 1.90);
 
     // Accumulate contiguous lines into ONE single Text.rich block for 15× faster layout/shaping!
     final blockSpans = <InlineSpan>[];
@@ -2600,12 +2660,14 @@ class _MushafScreenState extends State<MushafScreen> {
     }
 
     for (final line in pageLines) {
-      // Flush current text block before any Surah Banner
-      for (final seg in line.segments) {
-        final ayah = QuranRepository.instance.ayahByGlobal(seg.globalAyahNumber);
-        if (ayah != null && ayah.numberInSurah == 1 && seg.startWord == 0 && shownSurahBanners.add(ayah.surahNumber)) {
-          flushBlock();
-          widgets.add(_surahOrnamentBanner(c, ayah, compact: true));
+      // Flush current text block before any Surah Banner (skipped on Pages 1-2 which use the Top Illuminated Panel!)
+      if (!skipSurahBanner) {
+        for (final seg in line.segments) {
+          final ayah = QuranRepository.instance.ayahByGlobal(seg.globalAyahNumber);
+          if (ayah != null && ayah.numberInSurah == 1 && seg.startWord == 0 && shownSurahBanners.add(ayah.surahNumber)) {
+            flushBlock();
+            widgets.add(_surahOrnamentBanner(c, ayah, compact: true));
+          }
         }
       }
 
