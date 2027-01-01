@@ -55,6 +55,7 @@ class _MushafScreenState extends State<MushafScreen> {
   final TransformationController _zoomController = TransformationController();
   bool _isZoomed = false;
   final Map<String, String> _prefetchedAudioFiles = {};
+  final Map<String, double> _exactLineWidthCache = {};
   Timer? _repeatTimer;
   final ValueNotifier<String?> _hizbBannerNotifier = ValueNotifier<String?>(null); // Zero-setState Hizb pill!
   Timer? _hizbBannerTimer;
@@ -1525,150 +1526,275 @@ class _MushafScreenState extends State<MushafScreen> {
                 ),
               ),
 
-            // Floating Liquid Glass Expanded Dock — SLIM (38px) & FULL-WIDTH to align 1:1 with the footer strip!
-            // Never touches line 15 of the Quran!
-            if (!_penMode && _selectedAyah == null && !_dockCollapsed)
-            Positioned(
-              bottom: 18,
-              left: 24,
-              right: 24,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 620),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                      child: Container(
-                        height: 38,
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        decoration: BoxDecoration(
-                          color: c.surface.withValues(alpha: 0.96),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: c.accentGold.withValues(alpha: 0.55),
-                            width: 1.1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.10),
-                              blurRadius: 14,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            // Touch Lock toggle
-                            _circleBtn(
-                              c,
-                              _touchLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
-                              () {
-                                HapticFeedback.selectionClick();
-                                setState(() {
-                                  _touchLocked = !_touchLocked;
-                                  if (_touchLocked) {
-                                    _selectedAyah = null;
-                                    _penMode = false;
-                                  }
-                                });
-                                TumaToast.show(
-                                  context,
-                                  _touchLocked
-                                      ? (ar ? 'تم قفل اللمس — تتبع الآيات بيدك بحرية 🔒' : 'Touch locked — trace ayahs freely 🔒')
-                                      : (ar ? 'تم فتح اللمس 🔓' : 'Touch unlocked 🔓'),
-                                  icon: _touchLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
-                                );
-                              },
-                              bg: _touchLocked ? c.surfaceGold : Colors.transparent,
-                              iconColor: _touchLocked ? c.accentGold : c.textSecondary,
-                              size: 32,
-                              tooltip: ar ? 'قفل اللمس' : 'Touch Lock',
-                            ),
-                            // Pen / Highlighter Mode toggle
-                            _circleBtn(
-                              c,
-                              Icons.draw_rounded,
-                              () {
-                                HapticFeedback.selectionClick();
-                                setState(() {
-                                  _penMode = true;
-                                  _touchLocked = false;
-                                  _selectedAyah = null;
-                                });
-                              },
-                              bg: Colors.transparent,
-                              iconColor: c.textSecondary,
-                              size: 32,
-                              tooltip: ar ? 'القلم والتظليل' : 'Pen & Highlighter',
-                            ),
-                            // Primary Play / Stop Button (fits cleanly inside 38px slim dock!)
-                            TumaPressable(
-                              onTap: () {
-                                if (_isPlaying) {
-                                  _stopAudio();
-                                } else if (pageAyahs.isNotEmpty) {
-                                  _startPlaybackWithFirstTimeCheck(pageAyahs.first);
-                                }
-                              },
-                              child: Container(
-                                width: 32,
-                                height: 32,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: _isPlaying ? c.danger : c.primary,
-                                  shape: BoxShape.circle,
+            // Floating Compact Bottom Controls (Collapsed Orb OR Expanded Dock) — floats cleanly without locking into the page border!
+            if (!_penMode && _selectedAyah == null)
+              Positioned(
+                bottom: 14,
+                left: 18,
+                right: 18,
+                child: IgnorePointer(
+                  ignoring: !_showChrome && !_isPlaying,
+                  child: AnimatedOpacity(
+                    opacity: (_showChrome || _isPlaying) ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 620),
+                        child: _dockCollapsed
+                            ? Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  // Floating Play / Stop Orb
+                                  InkWell(
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      if (_isPlaying) {
+                                        _stopAudio();
+                                      } else if (pageAyahs.isNotEmpty) {
+                                        _startPlaybackWithFirstTimeCheck(pageAyahs.first);
+                                      }
+                                    },
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: BackdropFilter(
+                                        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                                        child: Container(
+                                          width: 38,
+                                          height: 38,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: (_isPlaying ? c.danger : c.primary).withValues(alpha: 0.90),
+                                            shape: BoxShape.circle,
+                                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.14), blurRadius: 10, offset: const Offset(0, 3))],
+                                          ),
+                                          child: Icon(
+                                            _isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                                            size: 20,
+                                            color: c.textOnPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  // Floating Live Audio/Speed Pill while playing
+                                  if (_isPlaying)
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: BackdropFilter(
+                                        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                                          decoration: BoxDecoration(
+                                            color: (_isRepeatPause ? c.surfaceGold : c.surface).withValues(alpha: 0.92),
+                                            borderRadius: BorderRadius.circular(999),
+                                            border: Border.all(color: (_isRepeatPause ? c.accentGold : c.primary).withValues(alpha: 0.45)),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                _isRepeatPause ? Icons.mic_rounded : Icons.volume_up_rounded,
+                                                size: 13,
+                                                color: _isRepeatPause ? c.accentGold : c.primary,
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                widget.state.repeatCount == 0
+                                                    ? (ar ? 'جاري التلاوة' : 'Reciting')
+                                                    : (_isRepeatPause
+                                                        ? (ar
+                                                            ? 'ردّد • ${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
+                                                            : 'Repeat $_currentRepeatStep/${widget.state.repeatCount}')
+                                                        : (ar
+                                                            ? '${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
+                                                            : '$_currentRepeatStep/${widget.state.repeatCount}')),
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: _isRepeatPause ? c.accentGold : c.primary,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              InkWell(
+                                                borderRadius: BorderRadius.circular(999),
+                                                onTap: () async {
+                                                  const speeds = [1.0, 0.75, 0.50, 0.25];
+                                                  final curIdx = speeds.indexWhere((s) => (s - widget.state.playbackSpeed).abs() < 0.01);
+                                                  final nextSpd = speeds[(curIdx + 1) % speeds.length];
+                                                  widget.state.setPlaybackSpeed(nextSpd);
+                                                  await _audioPlayer.setPlaybackRate(nextSpd);
+                                                },
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                                  decoration: BoxDecoration(color: c.surfaceEmerald, borderRadius: BorderRadius.circular(999)),
+                                                  child: Text(
+                                                    '${widget.state.playbackSpeed}×',
+                                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.primary),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  // Floating Tools / Expand Dock Orb
+                                  InkWell(
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() {
+                                        _dockCollapsed = false;
+                                        _showChrome = true;
+                                      });
+                                    },
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: BackdropFilter(
+                                        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                                        child: Container(
+                                          width: 38,
+                                          height: 38,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: (_touchLocked ? c.surfaceGold : c.surface).withValues(alpha: 0.92),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: (_touchLocked ? c.accentGold : c.borderStrong).withValues(alpha: 0.7)),
+                                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 10, offset: const Offset(0, 3))],
+                                          ),
+                                          child: Icon(
+                                            _touchLocked ? Icons.lock_rounded : Icons.tune_rounded,
+                                            size: 18,
+                                            color: _touchLocked ? c.accentGold : c.primary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: BackdropFilter(
+                                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                                  child: Container(
+                                    height: 40,
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                                    decoration: BoxDecoration(
+                                      color: c.surface.withValues(alpha: 0.95),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(color: c.accentGold.withValues(alpha: 0.55), width: 1.1),
+                                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 16, offset: const Offset(0, 4))],
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        _circleBtn(
+                                          c,
+                                          _touchLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                                          () {
+                                            HapticFeedback.selectionClick();
+                                            setState(() {
+                                              _touchLocked = !_touchLocked;
+                                              if (_touchLocked) {
+                                                _selectedAyah = null;
+                                                _penMode = false;
+                                              }
+                                            });
+                                            TumaToast.show(
+                                              context,
+                                              _touchLocked
+                                                  ? (ar ? 'تم قفل اللمس — تتبع الآيات بيدك بحرية 🔒' : 'Touch locked — trace ayahs freely 🔒')
+                                                  : (ar ? 'تم فتح اللمس 🔓' : 'Touch unlocked 🔓'),
+                                              icon: _touchLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                                            );
+                                          },
+                                          bg: _touchLocked ? c.surfaceGold : Colors.transparent,
+                                          iconColor: _touchLocked ? c.accentGold : c.textSecondary,
+                                          size: 32,
+                                          tooltip: ar ? 'قفل اللمس' : 'Touch Lock',
+                                        ),
+                                        _circleBtn(
+                                          c,
+                                          Icons.draw_rounded,
+                                          () {
+                                            HapticFeedback.selectionClick();
+                                            setState(() {
+                                              _penMode = true;
+                                              _touchLocked = false;
+                                              _selectedAyah = null;
+                                            });
+                                          },
+                                          bg: Colors.transparent,
+                                          iconColor: c.textSecondary,
+                                          size: 32,
+                                          tooltip: ar ? 'القلم والتظليل' : 'Pen & Highlighter',
+                                        ),
+                                        TumaPressable(
+                                          onTap: () {
+                                            if (_isPlaying) {
+                                              _stopAudio();
+                                            } else if (pageAyahs.isNotEmpty) {
+                                              _startPlaybackWithFirstTimeCheck(pageAyahs.first);
+                                            }
+                                          },
+                                          child: Container(
+                                            width: 32,
+                                            height: 32,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: _isPlaying ? c.danger : c.primary,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Icon(_isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded, color: c.textOnPrimary, size: 19),
+                                          ),
+                                        ),
+                                        TumaPressable(
+                                          onTap: () {
+                                            const steps = [24.0, 28.0, 34.0, 40.0, 46.0];
+                                            final next = steps.firstWhere((s) => s > widget.state.fontSize + 1.0, orElse: () => 24.0);
+                                            widget.state.setFontSize(next);
+                                          },
+                                          child: Container(
+                                            width: 32,
+                                            height: 32,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: c.surfaceSubtle.withValues(alpha: 0.75),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Text('أ+', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.primary)),
+                                          ),
+                                        ),
+                                        _circleBtn(
+                                          c,
+                                          widget.state.mushafViewMode == MushafViewMode.fullPage ? Icons.view_agenda_outlined : Icons.menu_book_rounded,
+                                          () => widget.state.setMushafViewMode(
+                                            widget.state.mushafViewMode == MushafViewMode.fullPage ? MushafViewMode.verseByVerse : MushafViewMode.fullPage,
+                                          ),
+                                          bg: Colors.transparent,
+                                          size: 32,
+                                        ),
+                                        _circleBtn(
+                                          c,
+                                          Icons.close_rounded,
+                                          () => setState(() => _dockCollapsed = true),
+                                          bg: c.surfaceSubtle.withValues(alpha: 0.75),
+                                          iconColor: c.textSecondary,
+                                          size: 30,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                                child: Icon(_isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded, color: c.textOnPrimary, size: 19),
                               ),
-                            ),
-                            // Quick Font Size Cycle (24 -> 28 -> 34 -> 40 -> 46 -> 24)
-                            TumaPressable(
-                              onTap: () {
-                                const steps = [24.0, 28.0, 34.0, 40.0, 46.0];
-                                final next = steps.firstWhere((s) => s > widget.state.fontSize + 1.0, orElse: () => 24.0);
-                                widget.state.setFontSize(next);
-                              },
-                              child: Container(
-                                width: 32,
-                                height: 32,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: c.surfaceSubtle.withValues(alpha: 0.75),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Text('أ+', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.primary)),
-                              ),
-                            ),
-                            // View mode toggle (Full Page / Verse by Verse)
-                            _circleBtn(
-                              c,
-                              widget.state.mushafViewMode == MushafViewMode.fullPage ? Icons.view_agenda_outlined : Icons.menu_book_rounded,
-                              () => widget.state.setMushafViewMode(
-                                widget.state.mushafViewMode == MushafViewMode.fullPage ? MushafViewMode.verseByVerse : MushafViewMode.fullPage,
-                              ),
-                              bg: Colors.transparent,
-                              size: 32,
-                            ),
-                            // Collapse Dock back cleanly into the footer circles!
-                            _circleBtn(
-                              c,
-                              Icons.close_rounded,
-                              () => setState(() => _dockCollapsed = true),
-                              bg: c.surfaceSubtle.withValues(alpha: 0.75),
-                              iconColor: c.textSecondary,
-                              size: 30,
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -1768,7 +1894,7 @@ class _MushafScreenState extends State<MushafScreen> {
         final frameMaxWidth = isLandscape ? math.min(constraints.maxWidth - 20, 920.0) : 660.0;
         final horizontalFrameInset = isOpeningSpread ? 64.0 : 52.0;
         final contentWidth = math.max(200.0, math.min(constraints.maxWidth - (isLandscape ? 48 : 16) - horizontalFrameInset, frameMaxWidth - horizontalFrameInset)).toDouble();
-        final contentHeight = math.max(220.0, usableHeight - 76.0);
+        final contentHeight = math.max(220.0, usableHeight - 56.0);
         final fitSize = useExact15Line
             ? (isLandscape
                 // Landscape: size purely by width so every line is BIG & fills edge-to-edge!
@@ -2015,155 +2141,21 @@ class _MushafScreenState extends State<MushafScreen> {
                                     children: _buildFullPageContent(c, ayahs, fontSize: fitSize),
                                   ),
 
-                                // Integrated 3-Slot Footer Row (Play Circle ↔ Page Medallion ↔ Tools Circle!)
-                                // Fades cleanly when an expanded floating bar takes its exact 38px slot!
+                                // Minimal Classic Printed Mushaf Page Medallion (bottom controls float independently!)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: SizedBox(
-                                    height: 38,
-                                    child: AnimatedOpacity(
-                                      opacity: (_dockCollapsed && !_penMode && _selectedAyah == null) ? 1.0 : 0.0,
-                                      duration: const Duration(milliseconds: 160),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                        // Start Circle: Quick Play / Stop
-                                        InkWell(
-                                          onTap: () {
-                                            HapticFeedback.selectionClick();
-                                            if (_isPlaying) {
-                                              _stopAudio();
-                                            } else if (ayahs.isNotEmpty) {
-                                              _startPlaybackWithFirstTimeCheck(ayahs.first);
-                                            }
-                                          },
-                                          borderRadius: BorderRadius.circular(999),
-                                          child: Container(
-                                            width: 34,
-                                            height: 34,
-                                            alignment: Alignment.center,
-                                            decoration: BoxDecoration(
-                                              color: _isPlaying ? c.danger.withValues(alpha: 0.14) : c.surfaceEmerald,
-                                              shape: BoxShape.circle,
-                                              border: Border.all(
-                                                color: (_isPlaying ? c.danger : c.primary).withValues(alpha: 0.35),
-                                              ),
-                                            ),
-                                            child: Icon(
-                                              _isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                                              size: 18,
-                                              color: _isPlaying ? c.danger : c.primary,
-                                            ),
-                                          ),
-                                        ),
-                                        // Center: Morphs cleanly between Page Medallion and Live Playing/Speed Pill (ZERO overlap on Quran!)
-                                        AnimatedSwitcher(
-                                          duration: const Duration(milliseconds: 220),
-                                          child: _isPlaying
-                                              ? Container(
-                                                  key: const ValueKey('playing_footer_pill'),
-                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                                                  decoration: BoxDecoration(
-                                                    color: _isRepeatPause ? c.surfaceGold : c.surfaceEmerald,
-                                                    borderRadius: BorderRadius.circular(999),
-                                                    border: Border.all(
-                                                      color: (_isRepeatPause ? c.accentGold : c.primary).withValues(alpha: 0.45),
-                                                    ),
-                                                  ),
-                                                  child: Row(
-                                                    mainAxisSize: MainAxisSize.min,
-                                                    children: [
-                                                      Icon(
-                                                        _isRepeatPause ? Icons.mic_rounded : Icons.volume_up_rounded,
-                                                        size: 13,
-                                                        color: _isRepeatPause ? c.accentGold : c.primary,
-                                                      ),
-                                                      const SizedBox(width: 5),
-                                                      Text(
-                                                        widget.state.repeatCount == 0
-                                                            ? (ar ? 'جاري التلاوة' : 'Reciting')
-                                                            : (_isRepeatPause
-                                                                ? (ar
-                                                                    ? 'ردّد • ${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
-                                                                    : 'Repeat $_currentRepeatStep/${widget.state.repeatCount}')
-                                                                : (ar
-                                                                    ? '${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
-                                                                    : '$_currentRepeatStep/${widget.state.repeatCount}')),
-                                                        style: TextStyle(
-                                                          fontSize: 10.5,
-                                                          fontWeight: FontWeight.bold,
-                                                          color: _isRepeatPause ? c.accentGold : c.primary,
-                                                        ),
-                                                      ),
-                                                      const SizedBox(width: 6),
-                                                      InkWell(
-                                                        borderRadius: BorderRadius.circular(999),
-                                                        onTap: () async {
-                                                          const speeds = [1.0, 0.75, 0.50, 0.25];
-                                                          final curIdx = speeds.indexWhere((s) => (s - widget.state.playbackSpeed).abs() < 0.01);
-                                                          final nextSpd = speeds[(curIdx + 1) % speeds.length];
-                                                          widget.state.setPlaybackSpeed(nextSpd);
-                                                          await _audioPlayer.setPlaybackRate(nextSpd);
-                                                        },
-                                                        child: Container(
-                                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                                          decoration: BoxDecoration(
-                                                            color: c.surface,
-                                                            borderRadius: BorderRadius.circular(999),
-                                                          ),
-                                                          child: Text(
-                                                            '${widget.state.playbackSpeed}×',
-                                                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.primary),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                )
-                                              : Container(
-                                                  key: ValueKey('page_medallion_$pageNum'),
-                                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-                                                  decoration: BoxDecoration(
-                                                    color: c.surfaceGold,
-                                                    borderRadius: BorderRadius.circular(999),
-                                                    border: Border.all(color: c.accentGold.withValues(alpha: 0.5)),
-                                                  ),
-                                                  child: Text(
-                                                    '❖  ${TajweedParser.toArabicDigits(pageNum)}  ❖',
-                                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold),
-                                                  ),
-                                                ),
-                                        ),
-                                        // End Circle: Quick Tools / Expand Liquid Glass Dock!
-                                        InkWell(
-                                          onTap: () {
-                                            HapticFeedback.selectionClick();
-                                            setState(() {
-                                              _dockCollapsed = false;
-                                              _showChrome = true;
-                                            });
-                                          },
-                                          borderRadius: BorderRadius.circular(999),
-                                          child: Container(
-                                            width: 34,
-                                            height: 34,
-                                            alignment: Alignment.center,
-                                            decoration: BoxDecoration(
-                                              color: _touchLocked ? c.surfaceGold : c.surfaceSubtle,
-                                              shape: BoxShape.circle,
-                                              border: Border.all(
-                                                color: (_touchLocked ? c.accentGold : c.borderStrong).withValues(alpha: 0.65),
-                                              ),
-                                            ),
-                                            child: Icon(
-                                              _touchLocked ? Icons.lock_rounded : Icons.tune_rounded,
-                                              size: 17,
-                                              color: _touchLocked ? c.accentGold : c.primary,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: c.surfaceGold,
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(color: c.accentGold.withValues(alpha: 0.5)),
+                                      ),
+                                      child: Text(
+                                        '❖  ${TajweedParser.toArabicDigits(pageNum)}  ❖',
+                                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: c.accentGold),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -2506,30 +2498,32 @@ class _MushafScreenState extends State<MushafScreen> {
     return widgets;
   }
 
-  /// Ultra-fast 0.01ms Uthmani glyph width estimator (calibrated for KFGQPC UthmanicHafs v18
-  /// so single-Text.rich 15-line pages justify edge-to-edge with ZERO HarfBuzz layout overhead!).
-  static double _estimateUthmaniWidth(String plain, double fontSize) {
-    double units = 0.0;
-    for (int i = 0; i < plain.length; i++) {
-      final cp = plain.codeUnitAt(i);
-      if (cp == 0x20) {
-        units += 0.21;
-      } else if ((cp >= 0x064B && cp <= 0x065F) ||
-          cp == 0x0670 ||
-          (cp >= 0x06D6 && cp <= 0x06ED) ||
-          cp == 0x200C) {
-        continue;
-      } else if (cp == 0xFD3E || cp == 0xFD3F) {
-        units += 0.36;
-      } else if (cp == 0x0627 || cp == 0x0671 || cp == 0x0644 || cp == 0x0623 || cp == 0x0625 || cp == 0x0622) {
-        units += 0.21;
-      } else if (cp == 0x0633 || cp == 0x0634 || cp == 0x0635 || cp == 0x0636) {
-        units += 0.54;
-      } else {
-        units += 0.36;
-      }
+  /// Measures and caches the pixel-exact natural width of a single Uthmani line so
+  /// all 15 lines align to 0.5px razor-straight margins AND repeat views hit cache in 0ms!
+  double _measureExactLineWidth(String plain, double fontSize) {
+    final key = '${fontSize.toStringAsFixed(1)}_${plain.hashCode}_${plain.length}';
+    final cached = _exactLineWidthCache[key];
+    if (cached != null) return cached;
+
+    final tp = TextPainter(
+      text: TextSpan(
+        text: plain,
+        style: TextStyle(
+          fontFamily: 'UthmanicHafs',
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      maxLines: 1,
+      textDirection: TextDirection.rtl,
+    )..layout();
+
+    final w = tp.width;
+    if (_exactLineWidthCache.length > 2000) {
+      _exactLineWidthCache.clear();
     }
-    return units * fontSize;
+    _exactLineWidthCache[key] = w;
+    return w;
   }
 
   /// Renders the EXACT 15-line King Fahd Madinah Mushaf layout word-for-word and line-for-line
@@ -2588,15 +2582,15 @@ class _MushafScreenState extends State<MushafScreen> {
         }
         if (sIdx < line.segments.length - 1) linePlainBuf.write(' ');
       }
-      final est = _estimateUthmaniWidth(linePlainBuf.toString().trim(), fontSize);
+      final est = _measureExactLineWidth(linePlainBuf.toString().trim(), fontSize);
       if (est > maxLineEstWidth) maxLineEstWidth = est;
     }
     final targetLineWidth = maxLineEstWidth;
-    // Compensate vertical lineHeight by widthScale so when FittedBox scales down horizontally,
-    // the 15 lines STILL fill 100% of the vertical height from top to bottom (ZERO empty gap)!
-    final widthScale = (targetLineWidth / math.max(120.0, availableWidth)).clamp(1.0, 1.38);
+    // Compensate vertical lineHeight by exact widthScale so when FittedBox scales down horizontally,
+    // the 15 lines fill 100% of the vertical height from top header to bottom page medallion!
+    final widthScale = (targetLineWidth / math.max(120.0, availableWidth)).clamp(1.0, 1.55);
     final lineHeight = expandLines
-        ? ((usableH * widthScale) / (math.max(10, pageLines.length) * fontSize)).clamp(showInlineLabels ? 2.15 : 1.92, 3.10)
+        ? ((usableH * widthScale) / (math.max(10, pageLines.length) * fontSize)).clamp(showInlineLabels ? 2.15 : 1.92, 3.45)
         : (showInlineLabels ? 2.15 : 1.90);
 
     // Accumulate contiguous lines into ONE single Text.rich block for 15× faster layout/shaping!
@@ -2805,10 +2799,10 @@ class _MushafScreenState extends State<MushafScreen> {
       final spaceCount = ' '.allMatches(plainLine).length;
       double extraWordSpacing = 0.0;
       if (spaceCount >= 3) {
-        final estWidth = _estimateUthmaniWidth(plainLine, fontSize);
-        if (estWidth < targetLineWidth && estWidth >= targetLineWidth * 0.45) {
-          final maxSpread = (fontSize * 1.75).clamp(18.0, 62.0);
-          extraWordSpacing = ((targetLineWidth - estWidth) / spaceCount).clamp(0.0, maxSpread);
+        final realWidth = _measureExactLineWidth(plainLine, fontSize);
+        if (realWidth < targetLineWidth && realWidth >= targetLineWidth * 0.45) {
+          final maxSpread = (fontSize * 1.95).clamp(20.0, 68.0);
+          extraWordSpacing = ((targetLineWidth - realWidth) / spaceCount).clamp(0.0, maxSpread);
         }
       }
 
