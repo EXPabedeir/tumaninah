@@ -2378,7 +2378,7 @@ class _MushafScreenState extends State<MushafScreen> {
       final highlightedGlobal = _selectedAyah?.globalNumber ?? _activeAyahGlobal;
       final colorTajweed = widget.state.tajweedMode != TajweedDisplayMode.textOnly;
       final showInlineLabels = widget.state.tajweedMode != TajweedDisplayMode.coloredOnly;
-      final lineHeight = showInlineLabels ? 2.28 : 1.96;
+      final lineHeight = showInlineLabels ? 2.45 : 1.96;
       final activeHighlightColor = _isRepeatPause
           ? c.accentGold.withValues(alpha: 0.19)
           : c.accentGold.withValues(alpha: 0.12);
@@ -2477,25 +2477,28 @@ class _MushafScreenState extends State<MushafScreen> {
       final fullSpan = TextSpan(children: spans);
 
       widgets.add(
-        _applyFontHeightStretch(
-          CustomPaint(
-            painter: highlightRanges.isNotEmpty
-                ? _RoundedAyahHighlightPainter(
-                    textSpan: fullSpan,
-                    ranges: highlightRanges,
-                  )
-                : null,
-            foregroundPainter: tajweedLabels.isNotEmpty
-                ? _InlineTajweedLabelsPainter(
-                    textSpan: fullSpan,
-                    labels: tajweedLabels,
-                    fontSize: fontSize,
-                  )
-                : null,
-            child: Text.rich(
-              fullSpan,
-              textAlign: TextAlign.justify,
-              textDirection: TextDirection.rtl,
+        Padding(
+          padding: EdgeInsets.only(top: tajweedLabels.isNotEmpty ? 10.0 : 0.0),
+          child: _applyFontHeightStretch(
+            CustomPaint(
+              painter: highlightRanges.isNotEmpty
+                  ? _RoundedAyahHighlightPainter(
+                      textSpan: fullSpan,
+                      ranges: highlightRanges,
+                    )
+                  : null,
+              foregroundPainter: tajweedLabels.isNotEmpty
+                  ? _InlineTajweedLabelsPainter(
+                      textSpan: fullSpan,
+                      labels: tajweedLabels,
+                      fontSize: fontSize,
+                    )
+                  : null,
+              child: Text.rich(
+                fullSpan,
+                textAlign: TextAlign.justify,
+                textDirection: TextDirection.rtl,
+              ),
             ),
           ),
         ),
@@ -2625,8 +2628,8 @@ class _MushafScreenState extends State<MushafScreen> {
     final widthScale = (targetLineWidth / math.max(120.0, availableWidth)).clamp(1.0, 1.55);
     final lineHeight = expandLines
         ? (((usableH * widthScale) / (math.max(10, pageLines.length) * fontSize)) / stretchY)
-            .clamp(showInlineLabels ? 1.65 : 1.42, 3.45)
-        : (showInlineLabels ? 2.15 : 1.90);
+            .clamp(showInlineLabels ? 1.85 : 1.42, 3.45)
+        : (showInlineLabels ? 2.38 : 1.90);
 
     // Accumulate contiguous lines into ONE single Text.rich block for 15× faster layout/shaping!
     final blockSpans = <InlineSpan>[];
@@ -2678,10 +2681,13 @@ class _MushafScreenState extends State<MushafScreen> {
 
       final fitted = SizedBox(
         width: availableWidth,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.center,
-          child: _applyFontHeightStretch(richBlock),
+        child: Padding(
+          padding: EdgeInsets.only(top: labelsCopy.isNotEmpty ? 10.0 : 0.0),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.center,
+            child: _applyFontHeightStretch(richBlock),
+          ),
         ),
       );
 
@@ -2875,7 +2881,7 @@ class _MushafScreenState extends State<MushafScreen> {
           ),
           if (a.surahNumber != 1 && a.surahNumber != 9)
             Padding(
-              padding: EdgeInsets.only(top: compact ? 6 : 12, bottom: compact ? 4 : 6),
+              padding: EdgeInsets.only(top: compact ? 6 : 12, bottom: compact ? 8 : 10),
               child: Text(
                 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
                 textAlign: TextAlign.center,
@@ -3065,7 +3071,8 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
       )..layout();
 
       final dx = (b.center.dx - labelPainter.width * 0.5).clamp(0.0, math.max(0.0, size.width - labelPainter.width)).toDouble();
-      final dy = math.max(0.0, b.top - labelPainter.height * 0.35);
+      // Lift micro Tajweed & Mutashabihat labels cleanly ABOVE tall Arabic harakat/tashkeel!
+      final dy = b.top - labelPainter.height * 1.25;
       final candidate = Rect.fromLTWH(dx - 2, dy - 1, labelPainter.width + 4, labelPainter.height + 2);
 
       // Avoid overlapping adjacent micro-labels on the same line
