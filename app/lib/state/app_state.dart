@@ -54,6 +54,7 @@ class AppState extends ChangeNotifier {
   // Mushaf Preferences
   MushafViewMode mushafViewMode = MushafViewMode.fullPage;
   double fontSize = 24.0;
+  double fontHeightScale = 1.0; // 0.85..1.35 vertical glyph height stretch
   TajweedDisplayMode tajweedMode = TajweedDisplayMode.coloredOnly;
   bool get tajweedEnabled => tajweedMode != TajweedDisplayMode.textOnly;
   String reciterId = 'husary_muallim';
@@ -102,6 +103,7 @@ class AppState extends ChangeNotifier {
     final vmIdx = _prefs.getInt('mushafViewMode') ?? MushafViewMode.fullPage.index;
     mushafViewMode = MushafViewMode.values[vmIdx.clamp(0, 1)];
     fontSize = _prefs.getDouble('fontSize') ?? 24.0;
+    fontHeightScale = (_prefs.getDouble('fontHeightScale') ?? 1.0).clamp(0.85, 1.35);
     final tmModeIdx = _prefs.getInt('tajweedMode');
     if (tmModeIdx != null) {
       tajweedMode = TajweedDisplayMode.values[tmModeIdx.clamp(0, TajweedDisplayMode.values.length - 1)];
@@ -241,6 +243,12 @@ class AppState extends ChangeNotifier {
   void setFontSize(double size) {
     fontSize = size.clamp(18.0, 52.0);
     _prefs.setDouble('fontSize', fontSize);
+    notifyListeners();
+  }
+
+  void setFontHeightScale(double scale) {
+    fontHeightScale = scale.clamp(0.85, 1.35);
+    _prefs.setDouble('fontHeightScale', fontHeightScale);
     notifyListeners();
   }
 

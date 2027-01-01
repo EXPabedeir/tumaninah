@@ -1829,33 +1829,35 @@ class _MushafScreenState extends State<MushafScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      RichText(
-                        textAlign: TextAlign.right,
-                        textDirection: TextDirection.rtl,
-                        text: TextSpan(
-                          children: [
-                            ...TajweedParser.parse(
-                              a.rawTajweedText,
-                              colors: c,
-                              tajweedEnabled: widget.state.tajweedEnabled,
-                              baseStyle: TextStyle(
-                                fontFamily: 'UthmanicHafs',
-                                fontSize: widget.state.fontSize,
-                                height: 1.95,
-                                color: c.textPrimary,
-                                fontWeight: FontWeight.w600,
+                      _applyFontHeightStretch(
+                        RichText(
+                          textAlign: TextAlign.right,
+                          textDirection: TextDirection.rtl,
+                          text: TextSpan(
+                            children: [
+                              ...TajweedParser.parse(
+                                a.rawTajweedText,
+                                colors: c,
+                                tajweedEnabled: widget.state.tajweedEnabled,
+                                baseStyle: TextStyle(
+                                  fontFamily: 'UthmanicHafs',
+                                  fontSize: widget.state.fontSize,
+                                  height: 1.95,
+                                  color: c.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            TextSpan(
-                              text: '  ﴿${TajweedParser.toArabicDigits(a.numberInSurah)}﴾',
-                              style: TextStyle(
-                                fontFamily: 'UthmanicHafs',
-                                fontSize: widget.state.fontSize * 0.85,
-                                color: c.accentGold,
-                                fontWeight: FontWeight.bold,
+                              TextSpan(
+                                text: '  ﴿${TajweedParser.toArabicDigits(a.numberInSurah)}﴾',
+                                style: TextStyle(
+                                  fontFamily: 'UthmanicHafs',
+                                  fontSize: widget.state.fontSize * 0.85,
+                                  color: c.accentGold,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -2475,24 +2477,26 @@ class _MushafScreenState extends State<MushafScreen> {
       final fullSpan = TextSpan(children: spans);
 
       widgets.add(
-        CustomPaint(
-          painter: highlightRanges.isNotEmpty
-              ? _RoundedAyahHighlightPainter(
-                  textSpan: fullSpan,
-                  ranges: highlightRanges,
-                )
-              : null,
-          foregroundPainter: tajweedLabels.isNotEmpty
-              ? _InlineTajweedLabelsPainter(
-                  textSpan: fullSpan,
-                  labels: tajweedLabels,
-                  fontSize: fontSize,
-                )
-              : null,
-          child: Text.rich(
-            fullSpan,
-            textAlign: TextAlign.justify,
-            textDirection: TextDirection.rtl,
+        _applyFontHeightStretch(
+          CustomPaint(
+            painter: highlightRanges.isNotEmpty
+                ? _RoundedAyahHighlightPainter(
+                    textSpan: fullSpan,
+                    ranges: highlightRanges,
+                  )
+                : null,
+            foregroundPainter: tajweedLabels.isNotEmpty
+                ? _InlineTajweedLabelsPainter(
+                    textSpan: fullSpan,
+                    labels: tajweedLabels,
+                    fontSize: fontSize,
+                  )
+                : null,
+            child: Text.rich(
+              fullSpan,
+              textAlign: TextAlign.justify,
+              textDirection: TextDirection.rtl,
+            ),
           ),
         ),
       );
@@ -2507,6 +2511,23 @@ class _MushafScreenState extends State<MushafScreen> {
     }
     flushBuffer();
     return widgets;
+  }
+
+  /// Layout-honest vertical stretch wrapper: stretches glyph height by `fontHeightScale`
+  /// while reporting the EXACT stretched height (`H * scaleY`) to parent FittedBox/Column
+  /// so Basmalah, Surah banners, and the bottom page medallion NEVER overlap!
+  Widget _applyFontHeightStretch(Widget child) {
+    final scaleY = widget.state.fontHeightScale;
+    if ((scaleY - 1.0).abs() < 0.005) return child;
+    return Align(
+      alignment: Alignment.center,
+      heightFactor: scaleY,
+      child: Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
+        child: child,
+      ),
+    );
   }
 
   /// Measures and caches the pixel-exact natural width of a single Uthmani line so
@@ -2597,11 +2618,14 @@ class _MushafScreenState extends State<MushafScreen> {
       if (est > maxLineEstWidth) maxLineEstWidth = est;
     }
     final targetLineWidth = maxLineEstWidth;
-    // Compensate vertical lineHeight by exact widthScale so when FittedBox scales down horizontally,
-    // the 15 lines fill 100% of the vertical height from top header to bottom page medallion!
+    // Compensate vertical lineHeight by exact widthScale (and fontHeightScale) so when FittedBox
+    // scales down horizontally, the 15 lines fill 100% of the vertical height from top header to
+    // bottom page medallion while letters stretch taller cleanly into the inter-line space!
+    final stretchY = widget.state.fontHeightScale.clamp(0.85, 1.35);
     final widthScale = (targetLineWidth / math.max(120.0, availableWidth)).clamp(1.0, 1.55);
     final lineHeight = expandLines
-        ? ((usableH * widthScale) / (math.max(10, pageLines.length) * fontSize)).clamp(showInlineLabels ? 2.15 : 1.92, 3.45)
+        ? (((usableH * widthScale) / (math.max(10, pageLines.length) * fontSize)) / stretchY)
+            .clamp(showInlineLabels ? 1.65 : 1.42, 3.45)
         : (showInlineLabels ? 2.15 : 1.90);
 
     // Accumulate contiguous lines into ONE single Text.rich block for 15× faster layout/shaping!
@@ -2657,7 +2681,7 @@ class _MushafScreenState extends State<MushafScreen> {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.center,
-          child: richBlock,
+          child: _applyFontHeightStretch(richBlock),
         ),
       );
 
