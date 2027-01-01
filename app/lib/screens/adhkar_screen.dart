@@ -706,120 +706,190 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
 
     final ratio = (_currentCount / current.targetCount).clamp(0.0, 1.0);
     final isBig = widget.state.persona == PersonaMode.seniors || widget.state.persona == PersonaMode.kids;
+    final textLen = (ar ? current.textAr : current.textEn).length;
+    final double adaptiveDhikrFont = ar
+        ? (textLen > 240
+            ? (isBig ? 21.0 : 18.5)
+            : textLen > 120
+                ? (isBig ? 23.0 : 20.5)
+                : textLen > 50
+                    ? (isBig ? 26.0 : 23.0)
+                    : (isBig ? 30.0 : 27.0))
+        : (textLen > 150 ? 16.5 : 20.0);
+    final String? dhikrTitle = ar ? current.titleAr : current.titleEn;
+    final String? dhikrNote = ar ? current.noteAr : current.noteEn;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
         color: c.surface,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: c.borderSubtle),
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Top Playlist Counter + Auto-Advance Indicator
+          // Top Playlist Counter + Interactive Prev/Next Navigation
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                ar ? 'الذكر ${TajweedParser.toArabicDigits(activeIdx + 1)} من ${TajweedParser.toArabicDigits(items.length)}' : 'Dhikr ${activeIdx + 1} of ${items.length}',
-                style: TextStyle(fontWeight: FontWeight.bold, color: c.textSecondary),
+              InkWell(
+                onTap: activeIdx > 0
+                    ? () => setState(() {
+                          _activeIndex = activeIdx - 1;
+                          _currentCount = 0;
+                        })
+                    : null,
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(color: c.surfaceSubtle, shape: BoxShape.circle),
+                  child: Icon(Icons.chevron_right_rounded, size: 18, color: activeIdx > 0 ? c.primary : c.textTertiary),
+                ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: c.surfaceEmerald, borderRadius: BorderRadius.circular(999)),
-                child: Text(ar ? 'انتقال تلقائي مفعّل ✓' : 'Auto-Advance ON ✓', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.primary)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  ar
+                      ? 'الذكر ${TajweedParser.toArabicDigits(activeIdx + 1)} من ${TajweedParser.toArabicDigits(items.length)}'
+                      : 'Dhikr ${activeIdx + 1} of ${items.length}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: activeIdx < items.length - 1
+                    ? () => setState(() {
+                          _activeIndex = activeIdx + 1;
+                          _currentCount = 0;
+                        })
+                    : null,
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(color: c.surfaceSubtle, shape: BoxShape.circle),
+                  child: Icon(Icons.chevron_left_rounded, size: 18, color: activeIdx < items.length - 1 ? c.primary : c.textTertiary),
+                ),
               ),
             ],
           ),
 
-          // Smooth Animated Transition when Auto-Advancing to Next Dhikr!
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+          // Scrollable Dhikr Reading Area (handles Ayat al-Kursi & Al-Baqarah 285-286 with ZERO overflow!)
+          Expanded(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 340),
+              duration: const Duration(milliseconds: 280),
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, anim) => FadeTransition(
-                opacity: anim,
-                child: SlideTransition(
-                  position: Tween<Offset>(begin: const Offset(0, 0.14), end: Offset.zero).animate(anim),
-                  child: child,
-                ),
-              ),
-              child: Text(
-                ar ? current.textAr : current.textEn,
+              child: Center(
                 key: ValueKey(current.id),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: ar ? 'UthmanicHafs' : null,
-                  fontSize: ar ? (isBig ? 30 : 26) : (isBig ? 24 : 21),
-                  fontWeight: ar ? FontWeight.normal : FontWeight.bold,
-                  color: c.primary,
-                  height: ar ? 1.85 : 1.5,
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (dhikrTitle != null) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: c.surfaceGold,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: c.accentGold.withValues(alpha: 0.45)),
+                          ),
+                          child: Text(
+                            dhikrTitle,
+                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.accentGold),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      Text(
+                        ar ? current.textAr : current.textEn,
+                        textAlign: TextAlign.center,
+                        textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
+                        style: TextStyle(
+                          fontFamily: ar ? 'UthmanicHafs' : null,
+                          fontSize: adaptiveDhikrFont,
+                          fontWeight: ar ? FontWeight.w600 : FontWeight.bold,
+                          color: c.primary,
+                          height: ar ? 1.88 : 1.5,
+                        ),
+                      ),
+                      if (dhikrNote != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          dhikrNote,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 11.5, color: c.textSecondary, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
 
           // Giant Calm Tap Counter Circle with Breathing Ring, Pressable Spring & Star Burst!
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              TumaStarBurst(trigger: _burstTrigger, color: c.accentGold),
-              TumaBreathingRing(
-                active: true,
-                glowColor: c.accentGold,
-                padding: 12,
-                child: TumaPressable(
-                  onTap: () => _handleTap(items),
-                  pressedScale: 0.94,
-                  haptic: false,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      SizedBox(
-                        width: isBig ? 230 : 210,
-                        height: isBig ? 230 : 210,
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: ratio),
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOutCubic,
-                          builder: (_, val, _) => CircularProgressIndicator(
-                            value: val,
-                            strokeWidth: 8,
-                            backgroundColor: c.surfaceGold,
-                            color: c.primary,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                TumaStarBurst(trigger: _burstTrigger, color: c.accentGold),
+                TumaBreathingRing(
+                  active: true,
+                  glowColor: c.accentGold,
+                  padding: 10,
+                  child: TumaPressable(
+                    onTap: () => _handleTap(items),
+                    pressedScale: 0.94,
+                    haptic: false,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox(
+                          width: isBig ? 186 : 168,
+                          height: isBig ? 186 : 168,
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: ratio),
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOutCubic,
+                            builder: (_, val, _) => CircularProgressIndicator(
+                              value: val,
+                              strokeWidth: 7,
+                              backgroundColor: c.surfaceGold,
+                              color: c.primary,
+                            ),
                           ),
                         ),
-                      ),
-                      Container(
-                        width: isBig ? 204 : 186,
-                        height: isBig ? 204 : 186,
-                        decoration: BoxDecoration(
-                          color: c.surfaceEmerald,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: c.accentGold, width: 2),
+                        Container(
+                          width: isBig ? 164 : 148,
+                          height: isBig ? 164 : 148,
+                          decoration: BoxDecoration(
+                            color: c.surfaceEmerald,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: c.accentGold, width: 2),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              TumaAnimatedCounter(
+                                text: ar ? TajweedParser.toArabicDigits(_currentCount) : '$_currentCount',
+                                style: TextStyle(fontSize: isBig ? 54 : 48, fontWeight: FontWeight.bold, color: c.primary),
+                              ),
+                              Text(
+                                ar ? 'من ${TajweedParser.toArabicDigits(current.targetCount)}' : 'of ${current.targetCount}',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.accentGold),
+                              ),
+                            ],
+                          ),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            TumaAnimatedCounter(
-                              text: ar ? TajweedParser.toArabicDigits(_currentCount) : '$_currentCount',
-                              style: TextStyle(fontSize: isBig ? 68 : 60, fontWeight: FontWeight.bold, color: c.primary),
-                            ),
-                            Text(
-                              ar ? 'من ${TajweedParser.toArabicDigits(current.targetCount)}' : 'of ${current.targetCount}',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.accentGold),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
 
           // Next-Up Auto-Advance Preview + Reset
