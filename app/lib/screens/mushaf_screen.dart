@@ -1769,17 +1769,12 @@ class _MushafScreenState extends State<MushafScreen> {
         final horizontalFrameInset = isOpeningSpread ? 56.0 : 40.0;
         final contentWidth = math.max(200.0, math.min(constraints.maxWidth - (isLandscape ? 48 : 16) - horizontalFrameInset, frameMaxWidth - horizontalFrameInset)).toDouble();
         final contentHeight = math.max(220.0, usableHeight - 76.0);
-        final lineCount = math.max(11, pageLines.length);
-        final showWritten = widget.state.tajweedMode != TajweedDisplayMode.coloredOnly;
         final fitSize = useExact15Line
             ? (isLandscape
                 // Landscape: size purely by width so every line is BIG & fills edge-to-edge!
                 ? (contentWidth / 19.5).clamp(24.0, 36.0)
-                // Portrait: size to fit both width and full-page vertical height
-                : math.min(
-                    (contentHeight / (lineCount * (showWritten ? 2.15 : 1.72))).clamp(17.5, 28.0),
-                    (contentWidth / 15.6).clamp(18.0, 29.0),
-                  ))
+                // Portrait: size generously by width so the 15 lines fill 100% of the frame width!
+                : (contentWidth / 15.2).clamp(18.5, 28.0))
             : _computeAdaptivePageFontSize(
                 ayahs: ayahs,
                 width: contentWidth,
@@ -1942,6 +1937,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                         pageLines: pageLines,
                                         fontSize: fitSize,
                                         availableWidth: contentWidth,
+                                        availableHeight: contentHeight,
                                         expandLines: true,
                                       ),
                                     ),
@@ -1954,6 +1950,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                       pageLines: pageLines,
                                       fontSize: fitSize,
                                       availableWidth: contentWidth,
+                                      availableHeight: contentHeight,
                                       expandLines: false,
                                     ),
                                   )
@@ -2454,31 +2451,27 @@ class _MushafScreenState extends State<MushafScreen> {
     return widgets;
   }
 
-  /// Ultra-fast 0.01ms Uthmani glyph width estimator (avoids 15 synchronous HarfBuzz
-  /// `TextPainter.layout()` calls per new page during rapid multi-page swiping!).
+  /// Ultra-fast 0.01ms Uthmani glyph width estimator (calibrated for KFGQPC UthmanicHafs v18
+  /// so single-Text.rich 15-line pages justify edge-to-edge with ZERO HarfBuzz layout overhead!).
   static double _estimateUthmaniWidth(String plain, double fontSize) {
     double units = 0.0;
     for (int i = 0; i < plain.length; i++) {
       final cp = plain.codeUnitAt(i);
       if (cp == 0x20) {
-        units += 0.24;
+        units += 0.21;
       } else if ((cp >= 0x064B && cp <= 0x065F) ||
           cp == 0x0670 ||
           (cp >= 0x06D6 && cp <= 0x06ED) ||
           cp == 0x200C) {
-        // Zero-width combining harakat & Quranic marks
         continue;
       } else if (cp == 0xFD3E || cp == 0xFD3F) {
-        // Ornate verse parentheses ﴿ ﴾
-        units += 0.44;
+        units += 0.36;
       } else if (cp == 0x0627 || cp == 0x0671 || cp == 0x0644 || cp == 0x0623 || cp == 0x0625 || cp == 0x0622) {
-        // Narrow tall letters (Alif, Lam)
-        units += 0.28;
+        units += 0.21;
       } else if (cp == 0x0633 || cp == 0x0634 || cp == 0x0635 || cp == 0x0636) {
-        // Wide letters (Seen, Sheen, Sad, Dad)
-        units += 0.62;
+        units += 0.54;
       } else {
-        units += 0.44;
+        units += 0.36;
       }
     }
     return units * fontSize;
@@ -2492,13 +2485,22 @@ class _MushafScreenState extends State<MushafScreen> {
     required List<MushafPageLine> pageLines,
     required double fontSize,
     required double availableWidth,
+    required double availableHeight,
     bool expandLines = true,
   }) {
     final widgets = <Widget>[];
     final highlightedGlobal = _selectedAyah?.globalNumber ?? _activeAyahGlobal;
     final colorTajweed = widget.state.tajweedMode != TajweedDisplayMode.textOnly;
     final showInlineLabels = widget.state.tajweedMode != TajweedDisplayMode.coloredOnly;
-    final lineHeight = showInlineLabels ? 2.24 : 1.92;
+    final surahBannersOnPage = pageLines.where((l) => l.segments.any((s) {
+          final a = QuranRepository.instance.ayahByGlobal(s.globalAyahNumber);
+          return a != null && a.numberInSurah == 1 && s.startWord == 0;
+        })).length;
+    final usableH = math.max(180.0, availableHeight - (surahBannersOnPage * 76.0));
+    final computedLineHeight = expandLines
+        ? (usableH / (math.max(10, pageLines.length) * fontSize)).clamp(showInlineLabels ? 2.15 : 1.85, 2.55)
+        : (showInlineLabels ? 2.24 : 1.92);
+    final lineHeight = computedLineHeight;
     final activeHighlightColor = _isRepeatPause
         ? c.accentGold.withValues(alpha: 0.19)
         : c.accentGold.withValues(alpha: 0.12);
@@ -2711,8 +2713,8 @@ class _MushafScreenState extends State<MushafScreen> {
       double extraWordSpacing = 0.0;
       if (spaceCount >= 3) {
         final estWidth = _estimateUthmaniWidth(plainLine, fontSize);
-        if (estWidth < availableWidth && estWidth >= availableWidth * 0.48) {
-          final maxSpread = (fontSize * 1.35).clamp(14.0, 44.0);
+        if (estWidth < availableWidth && estWidth >= availableWidth * 0.45) {
+          final maxSpread = (fontSize * 1.65).clamp(18.0, 56.0);
           extraWordSpacing = ((availableWidth - estWidth) / spaceCount).clamp(0.0, maxSpread);
         }
       }
