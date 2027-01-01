@@ -2177,7 +2177,6 @@ class _MushafScreenState extends State<MushafScreen> {
     // Combine stripped page text to measure exact rendered height with UthmanicHafs
     final buf = StringBuffer();
     for (final a in ayahs) {
-      if (_isHizbQuarterStart(a)) buf.write('۞ ');
       buf.write(TajweedParser.stripTags(a.rawTajweedText));
       buf.write(' ﴿${TajweedParser.toArabicDigits(a.numberInSurah)}﴾ ');
     }
@@ -2321,22 +2320,6 @@ class _MushafScreenState extends State<MushafScreen> {
         }
 
         final int ayahStart = cursor;
-
-        // Authentic Hizb / Rub' ornament `۞` right before any Ayah starting a new Hizb quarter!
-        if (_isHizbQuarterStart(a)) {
-          const hizbMark = '۞ ';
-          cursor += hizbMark.length;
-          spans.add(TextSpan(
-            text: hizbMark,
-            style: TextStyle(
-              fontFamily: 'UthmanicHafs',
-              fontSize: fontSize * 0.9,
-              height: lineHeight,
-              color: c.accentGold,
-            ),
-            recognizer: recognizer,
-          ));
-        }
 
         final int textStart = cursor;
         if (showInlineLabels) {
@@ -2512,22 +2495,6 @@ class _MushafScreenState extends State<MushafScreen> {
         );
 
         final int segStartCursor = cursor;
-
-        // Add Hizb `۞` marker at the very beginning of a Hizb-quarter Ayah
-        if (seg.startWord == 0 && _isHizbQuarterStart(ayah)) {
-          const hizbMark = '۞ ';
-          cursor += hizbMark.length;
-          spans.add(TextSpan(
-            text: hizbMark,
-            style: TextStyle(
-              fontFamily: 'UthmanicHafs',
-              fontSize: fontSize * 0.88,
-              height: lineHeight,
-              color: c.accentGold,
-            ),
-            recognizer: recognizer,
-          ));
-        }
 
         // Gather the exact slice of Tajweed words for this line
         final safeStart = seg.startWord.clamp(0, words.length);
