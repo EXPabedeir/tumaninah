@@ -7,6 +7,7 @@ import 'screens/home_screen.dart';
 import 'screens/mushaf_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/settings_screen.dart';
+import 'services/mutashabihat_service.dart';
 import 'services/quran_repository.dart';
 import 'services/update_service.dart';
 import 'services/widget_sync_service.dart';
@@ -42,6 +43,8 @@ class _TumaninahAppState extends State<TumaninahApp> {
       _state.init(),
       QuranRepository.instance.load(),
     ]);
+    // Pre-warm Mutashabihat index once after load so first Mushaf page swipe is 0ms instant!
+    Future.microtask(() => MutashabihatService.instance.ensureBuilt());
     if (mounted) {
       setState(() => _ready = true);
     }

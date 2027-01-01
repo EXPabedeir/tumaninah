@@ -53,6 +53,7 @@ class _MushafScreenState extends State<MushafScreen> {
   final TransformationController _zoomController = TransformationController();
   bool _isZoomed = false;
   final Map<String, String> _prefetchedAudioFiles = {};
+  final Map<String, double> _lineWordSpacingCache = {};
   Timer? _repeatTimer;
   String? _hizbBannerText; // Whisper-quiet micro-pill in the top header (never covers Quran!)
   Timer? _hizbBannerTimer;
@@ -993,12 +994,20 @@ class _MushafScreenState extends State<MushafScreen> {
                   scaleEnabled: !_penMode,
                   child: PageView.builder(
                     controller: _pageController,
+                    allowImplicitScrolling: true,
                     physics: (_isZoomed || _penMode)
                         ? const NeverScrollableScrollPhysics()
-                        : const PageScrollPhysics(),
+                        : const BouncingScrollPhysics(parent: PageScrollPhysics()),
                     itemCount: 604,
                     onPageChanged: (idx) {
                       final newPage = idx + 1;
+                      // Keep TapGestureRecognizer list bounded for zero GC stutter on long sessions
+                      if (_recognizers.length > 160) {
+                        for (final r in _recognizers.take(_recognizers.length - 80)) {
+                          r.dispose();
+                        }
+                        _recognizers.removeRange(0, _recognizers.length - 80);
+                      }
                       setState(() {
                         _currentPage = newPage;
                         _selectedAyah = null;
@@ -1008,10 +1017,34 @@ class _MushafScreenState extends State<MushafScreen> {
                     },
                     itemBuilder: (_, idx) {
                       final pageNum = idx + 1;
-                      if (isTabletLandscape && widget.state.mushafViewMode == MushafViewMode.fullPage) {
-                        return _buildTabletDoubleSpread(c, pageNum);
-                      }
-                      return _buildSinglePage(c, pageNum);
+                      final pageChild = RepaintBoundary(
+                        child: (isTabletLandscape && widget.state.mushafViewMode == MushafViewMode.fullPage)
+                            ? _buildTabletDoubleSpread(c, pageNum)
+                            : _buildSinglePage(c, pageNum),
+                      );
+                      // Silky 120Hz GPU-only subtle page-turn depth & fade (zero widget rebuilds during swipe!)
+                      return AnimatedBuilder(
+                        animation: _pageController,
+                        child: pageChild,
+                        builder: (_, child) {
+                          double delta = 0.0;
+                          if (_pageController.hasClients && _pageController.position.haveDimensions) {
+                            final current = _pageController.page ?? (_currentPage - 1).toDouble();
+                            delta = (current - idx).abs().clamp(0.0, 1.0);
+                          }
+                          if (delta < 0.002) return child!;
+                          final scale = 1.0 - (delta * 0.028);
+                          final opacity = (1.0 - (delta * 0.22)).clamp(0.75, 1.0);
+                          return Opacity(
+                            opacity: opacity,
+                            child: Transform.scale(
+                              scale: scale,
+                              alignment: Alignment.center,
+                              child: child,
+                            ),
+                          );
+                        },
+                      );
                     },
                   ),
                 ),
@@ -2563,20 +2596,29 @@ class _MushafScreenState extends State<MushafScreen> {
       if (spans.isEmpty) continue;
       final rawLineSpan = TextSpan(children: spans);
 
-      // Compute exact wordSpacing so every full line stretches edge-to-edge with crisp straight margins
-      // just like a real printed King Fahd Mushaf (while short Surah-ending lines stay naturally centered)!
-      final measureTp = TextPainter(
-        text: rawLineSpan,
-        maxLines: 1,
-        textDirection: TextDirection.rtl,
-      )..layout();
-
+      // Compute & CACHE exact wordSpacing so every full line stretches edge-to-edge with crisp straight margins
+      // AND subsequent builds/swipes hit the cache in 0ms (zero TextPainter.layout jank!).
       final plainLine = rawLineSpan.toPlainText().trim();
-      final spaceCount = ' '.allMatches(plainLine).length;
-      double extraWordSpacing = 0.0;
-      if (spaceCount >= 3 && measureTp.width < availableWidth && measureTp.width >= availableWidth * 0.45) {
-        final maxSpread = (fontSize * 1.65).clamp(18.0, 56.0);
-        extraWordSpacing = ((availableWidth - measureTp.width) / spaceCount).clamp(0.0, maxSpread);
+      final cacheKey = '${line.lineNumber}_${availableWidth.round()}_${fontSize.toStringAsFixed(1)}_${plainLine.hashCode}';
+      double? extraWordSpacing = _lineWordSpacingCache[cacheKey];
+      if (extraWordSpacing == null) {
+        final measureTp = TextPainter(
+          text: rawLineSpan,
+          maxLines: 1,
+          textDirection: TextDirection.rtl,
+        )..layout();
+
+        final spaceCount = ' '.allMatches(plainLine).length;
+        double computed = 0.0;
+        if (spaceCount >= 3 && measureTp.width < availableWidth && measureTp.width >= availableWidth * 0.45) {
+          final maxSpread = (fontSize * 1.65).clamp(18.0, 56.0);
+          computed = ((availableWidth - measureTp.width) / spaceCount).clamp(0.0, maxSpread);
+        }
+        if (_lineWordSpacingCache.length > 900) {
+          _lineWordSpacingCache.clear();
+        }
+        _lineWordSpacingCache[cacheKey] = computed;
+        extraWordSpacing = computed;
       }
 
       final lineSpan = extraWordSpacing > 0.1

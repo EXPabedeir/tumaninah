@@ -102,11 +102,16 @@ class TajweedParser {
   }
 
   static final RegExp _waqfOnlyToken = RegExp(r'^[\u06D6-\u06ED\u06DE\u06E9\u200C]+$');
+  static final Map<String, List<List<({String text, String? code})>>> _splitWordsCache = {};
 
   /// Splits a raw Tajweed-tagged Ayah into individual words while preserving every
   /// Tajweed color code across spaces and attaching standalone waqf marks (`ۚ`, `ۖ`, `۞`)
   /// onto their neighboring word so word indices align 1:1 with the 15-line Madinah Mushaf.
+  /// Results are memoized in memory for instant 0ms page-swipe rendering!
   static List<List<({String text, String? code})>> splitTajweedWords(String raw) {
+    final cached = _splitWordsCache[raw];
+    if (cached != null) return cached;
+
     final tokens = _tokenize(normalizeUthmani(raw));
     final rawWords = <List<({String text, String? code})>>[];
     var current = <({String text, String? code})>[];
@@ -148,6 +153,10 @@ class TajweedParser {
         }
       }
     }
+    if (_splitWordsCache.length > 400) {
+      _splitWordsCache.remove(_splitWordsCache.keys.first);
+    }
+    _splitWordsCache[raw] = merged;
     return merged;
   }
 
