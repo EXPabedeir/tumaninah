@@ -1950,16 +1950,18 @@ class _MushafScreenState extends State<MushafScreen> {
         // Landscape: fit to FULL screen width with big crisp text + smooth vertical scroll!
         final fitVerticalToScreen = useExact15Line && !isLandscape;
         final isOpeningSpread = pageNum == 1 || pageNum == 2;
-        final frameMaxWidth = isLandscape ? math.min(constraints.maxWidth - 20, 920.0) : 660.0;
-        final horizontalFrameInset = isOpeningSpread ? 56.0 : 38.0;
-        final contentWidth = math.max(200.0, math.min(constraints.maxWidth - (isLandscape ? 24 : 4) - horizontalFrameInset, frameMaxWidth - horizontalFrameInset)).toDouble();
-        final contentHeight = math.max(220.0, usableHeight - 36.0);
+        final useOrnateFrame = isOpeningSpread || widget.state.showOrnateBorder;
+        final frameMaxWidth = isLandscape ? math.min(constraints.maxWidth - 16, 940.0) : 680.0;
+        final horizontalFrameInset = isOpeningSpread ? 56.0 : (useOrnateFrame ? 38.0 : 12.0);
+        final outerHPad = isLandscape ? 8.0 : (useOrnateFrame ? 2.0 : 0.0);
+        final contentWidth = math.max(200.0, math.min(constraints.maxWidth - (outerHPad * 2) - horizontalFrameInset, frameMaxWidth - horizontalFrameInset)).toDouble();
+        final contentHeight = math.max(220.0, usableHeight - (useOrnateFrame ? 36.0 : 30.0));
         final fitSize = useExact15Line
             ? (isLandscape
                 // Landscape: size purely by width so every line is BIG & fills edge-to-edge!
-                ? (contentWidth / 18.0).clamp(26.0, 38.0)
-                // Portrait: generous edge-to-edge sizing so all 15 lines fill 100% of the page!
-                : (contentWidth / 13.8).clamp(20.5, 31.0))
+                ? (contentWidth / 17.5).clamp(26.0, 40.0)
+                // Portrait: edge-to-edge generous sizing matching printed Madinah Mushaf readability!
+                : (contentWidth / (useOrnateFrame ? 13.8 : 13.0)).clamp(21.5, 34.0))
             : _computeAdaptivePageFontSize(
                 ayahs: ayahs,
                 width: contentWidth,
@@ -1972,7 +1974,7 @@ class _MushafScreenState extends State<MushafScreen> {
             constraints: BoxConstraints(maxWidth: frameMaxWidth),
             child: SingleChildScrollView(
               physics: (_penMode || fitVerticalToScreen) ? const NeverScrollableScrollPhysics() : const ClampingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(isLandscape ? 8 : 2, topPad, isLandscape ? 8 : 2, bottomPad),
+              padding: EdgeInsets.fromLTRB(outerHPad, useOrnateFrame ? topPad : 2.0, outerHPad, useOrnateFrame ? bottomPad : 2.0),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: usableHeight,
@@ -1980,151 +1982,184 @@ class _MushafScreenState extends State<MushafScreen> {
                 ),
                 child: LayoutBuilder(
                   builder: (frameCtx, frameConstraints) {
-                    return Stack(
+                    final pageBodyColumn = Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Authentic Vector Islamic Illuminated Frame (Rich Opening Spread for Pages 1-2,
-                        // Refined Geometric Chain Border for Pages 3..604!)
-                        IslamicMushafPageFrame(
-                          isOpeningSpread: isOpeningSpread,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                                // Fixed 34px Top Header Zone: fades cleanly when Top Floating Bar opens (zero clash!)
-                                if (firstAyah != null)
-                                  SizedBox(
-                                    height: 34,
-                                    child: AnimatedOpacity(
-                                      opacity: _showChrome ? 0.0 : 1.0,
-                                      duration: const Duration(milliseconds: 160),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                                        child: Row(
-                                          children: [
-                                        Text(
-                                          ar
-                                              ? TajweedParser.cleanArabicTitle(firstAyah.surahNameAr)
-                                              : firstAyah.surahNameEn,
-                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold),
-                                        ),
-                                        Expanded(
-                                          child: Center(
-                                            child: ValueListenableBuilder<String?>(
-                                              valueListenable: _hizbBannerNotifier,
-                                              builder: (_, hizbText, _) => SingleChildScrollView(
-                                                scrollDirection: Axis.horizontal,
-                                                child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    if (hizbText != null && pageNum == _currentPage)
-                                                      Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
-                                                        decoration: BoxDecoration(
-                                                          color: c.surfaceGold,
-                                                          borderRadius: BorderRadius.circular(999),
-                                                          border: Border.all(color: c.accentGold.withValues(alpha: 0.45)),
-                                                        ),
-                                                        child: Text(
-                                                          hizbText,
-                                                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.accentGold),
-                                                        ),
-                                                      )
-                                                    else ...[
-                                                      if (pageMutashabihatAyahs.isNotEmpty)
-                                                        InkWell(
-                                                          onTap: () {
-                                                            final firstMatchAyah = pageMutashabihatAyahs.first;
-                                                            showMutashabihatDialog(
-                                                              context: context,
-                                                              ayah: firstMatchAyah,
-                                                              matches: MutashabihatService.instance.matchesFor(firstMatchAyah),
-                                                              state: widget.state,
-                                                              onJumpToPage: _jumpToPage,
-                                                            );
-                                                          },
-                                                          borderRadius: BorderRadius.circular(999),
-                                                          child: Container(
-                                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
-                                                            decoration: BoxDecoration(
-                                                              color: c.surfaceEmerald,
-                                                              borderRadius: BorderRadius.circular(999),
-                                                              border: Border.all(color: c.primary.withValues(alpha: 0.35)),
-                                                            ),
-                                                            child: Row(
-                                                              mainAxisSize: MainAxisSize.min,
-                                                              children: [
-                                                                Icon(Icons.compare_arrows_rounded, size: 10.5, color: c.primary),
-                                                                const SizedBox(width: 3),
-                                                                Text(
-                                                                  ar
-                                                                      ? 'متشابهات (${TajweedParser.toArabicDigits(pageMutashabihatAyahs.length)})'
-                                                                      : 'Similar (${pageMutashabihatAyahs.length})',
-                                                                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.primary),
-                                                                ),
-                                                              ],
-                                                            ),
+                        // Slim Top Header Zone: fades cleanly when Top Floating Bar opens (zero clash!)
+                        if (firstAyah != null)
+                          SizedBox(
+                            height: useOrnateFrame ? 34 : 30,
+                            child: AnimatedOpacity(
+                              opacity: _showChrome ? 0.0 : 1.0,
+                              duration: const Duration(milliseconds: 160),
+                              child: Column(
+                                children: [
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                                      child: Row(
+                                        children: [
+                                          Text(
+                                            ar
+                                                ? TajweedParser.cleanArabicTitle(firstAyah.surahNameAr)
+                                                : firstAyah.surahNameEn,
+                                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.primary),
+                                          ),
+                                          Expanded(
+                                            child: Center(
+                                              child: ValueListenableBuilder<String?>(
+                                                valueListenable: _hizbBannerNotifier,
+                                                builder: (_, hizbText, _) => SingleChildScrollView(
+                                                  scrollDirection: Axis.horizontal,
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      if (!useOrnateFrame) ...[
+                                                        Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1.5),
+                                                          decoration: BoxDecoration(
+                                                            color: c.surfaceEmerald,
+                                                            borderRadius: BorderRadius.circular(999),
+                                                            border: Border.all(color: c.primary.withValues(alpha: 0.3)),
+                                                          ),
+                                                          child: Text(
+                                                            ar
+                                                                ? '📖 ${TajweedParser.toArabicDigits(pageNum)}'
+                                                                : '📖 $pageNum',
+                                                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: c.primary),
                                                           ),
                                                         ),
-                                                      if (pageNotesAyahs.isNotEmpty) ...[
-                                                        if (pageMutashabihatAyahs.isNotEmpty) const SizedBox(width: 4),
-                                                        InkWell(
-                                                          onTap: () => showPageNotesSheet(
-                                                            context: context,
-                                                            pageNum: pageNum,
-                                                            pageAyahs: ayahs,
-                                                            state: widget.state,
-                                                            onJumpToAyah: (targetAyah) {
-                                                              if (targetAyah.page != _currentPage) {
-                                                                _jumpToPage(targetAyah.page);
-                                                              }
-                                                              setState(() {
-                                                                _selectedAyah = targetAyah;
-                                                                _showChrome = true;
-                                                              });
+                                                        if (hizbText != null || pageMutashabihatAyahs.isNotEmpty || pageNotesAyahs.isNotEmpty)
+                                                          const SizedBox(width: 5),
+                                                      ],
+                                                      if (hizbText != null && pageNum == _currentPage)
+                                                        Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+                                                          decoration: BoxDecoration(
+                                                            color: c.surfaceGold,
+                                                            borderRadius: BorderRadius.circular(999),
+                                                            border: Border.all(color: c.accentGold.withValues(alpha: 0.45)),
+                                                          ),
+                                                          child: Text(
+                                                            hizbText,
+                                                            style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.accentGold),
+                                                          ),
+                                                        )
+                                                      else ...[
+                                                        if (pageMutashabihatAyahs.isNotEmpty)
+                                                          InkWell(
+                                                            onTap: () {
+                                                              final firstMatchAyah = pageMutashabihatAyahs.first;
+                                                              showMutashabihatDialog(
+                                                                context: context,
+                                                                ayah: firstMatchAyah,
+                                                                matches: MutashabihatService.instance.matchesFor(firstMatchAyah),
+                                                                state: widget.state,
+                                                                onJumpToPage: _jumpToPage,
+                                                              );
                                                             },
-                                                          ),
-                                                          borderRadius: BorderRadius.circular(999),
-                                                          child: Container(
-                                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
-                                                            decoration: BoxDecoration(
-                                                              color: c.surfaceGold,
-                                                              borderRadius: BorderRadius.circular(999),
-                                                              border: Border.all(color: c.accentGold.withValues(alpha: 0.45)),
+                                                            borderRadius: BorderRadius.circular(999),
+                                                            child: Container(
+                                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+                                                              decoration: BoxDecoration(
+                                                                color: c.surfaceEmerald,
+                                                                borderRadius: BorderRadius.circular(999),
+                                                                border: Border.all(color: c.primary.withValues(alpha: 0.35)),
+                                                              ),
+                                                              child: Row(
+                                                                mainAxisSize: MainAxisSize.min,
+                                                                children: [
+                                                                  Icon(Icons.compare_arrows_rounded, size: 10.5, color: c.primary),
+                                                                  const SizedBox(width: 3),
+                                                                  Text(
+                                                                    ar
+                                                                        ? 'متشابهات (${TajweedParser.toArabicDigits(pageMutashabihatAyahs.length)})'
+                                                                        : 'Similar (${pageMutashabihatAyahs.length})',
+                                                                    style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.primary),
+                                                                  ),
+                                                                ],
+                                                              ),
                                                             ),
-                                                            child: Row(
-                                                              mainAxisSize: MainAxisSize.min,
-                                                              children: [
-                                                                Icon(Icons.sticky_note_2_rounded, size: 10.5, color: c.accentGold),
-                                                                const SizedBox(width: 3),
-                                                                Text(
-                                                                  ar
-                                                                      ? 'ملاحظات (${TajweedParser.toArabicDigits(pageNotesAyahs.length)})'
-                                                                      : 'Notes (${pageNotesAyahs.length})',
-                                                                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.accentGold),
-                                                                ),
-                                                              ],
+                                                          ),
+                                                        if (pageNotesAyahs.isNotEmpty) ...[
+                                                          if (pageMutashabihatAyahs.isNotEmpty) const SizedBox(width: 4),
+                                                          InkWell(
+                                                            onTap: () => showPageNotesSheet(
+                                                              context: context,
+                                                              pageNum: pageNum,
+                                                              pageAyahs: ayahs,
+                                                              state: widget.state,
+                                                              onJumpToAyah: (targetAyah) {
+                                                                if (targetAyah.page != _currentPage) {
+                                                                  _jumpToPage(targetAyah.page);
+                                                                }
+                                                                setState(() {
+                                                                  _selectedAyah = targetAyah;
+                                                                  _showChrome = true;
+                                                                });
+                                                              },
+                                                            ),
+                                                            borderRadius: BorderRadius.circular(999),
+                                                            child: Container(
+                                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+                                                              decoration: BoxDecoration(
+                                                                color: c.surfaceGold,
+                                                                borderRadius: BorderRadius.circular(999),
+                                                                border: Border.all(color: c.accentGold.withValues(alpha: 0.45)),
+                                                              ),
+                                                              child: Row(
+                                                                mainAxisSize: MainAxisSize.min,
+                                                                children: [
+                                                                  Icon(Icons.sticky_note_2_rounded, size: 10.5, color: c.accentGold),
+                                                                  const SizedBox(width: 3),
+                                                                  Text(
+                                                                    ar
+                                                                        ? 'ملاحظات (${TajweedParser.toArabicDigits(pageNotesAyahs.length)})'
+                                                                        : 'Notes (${pageNotesAyahs.length})',
+                                                                    style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.accentGold),
+                                                                  ),
+                                                                ],
+                                                              ),
                                                             ),
                                                           ),
-                                                        ),
+                                                        ],
                                                       ],
                                                     ],
-                                                  ],
+                                                  ),
                                                 ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                        Text(
-                                          ar
-                                              ? 'الجزء ${TajweedParser.toArabicDigits(firstAyah.juz)} • الحزب ${TajweedParser.toArabicDigits(((firstAyah.hizbQuarter - 1) ~/ 4) + 1)}'
-                                              : 'Juz ${firstAyah.juz} • Hizb ${((firstAyah.hizbQuarter - 1) ~/ 4) + 1}',
-                                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: c.textSecondary),
-                                        ),
-                                      ],
-                                    ),
+                                          Text(
+                                            ar
+                                                ? 'الجزء ${TajweedParser.toArabicDigits(firstAyah.juz)} • الحزب ${TajweedParser.toArabicDigits(((firstAyah.hizbQuarter - 1) ~/ 4) + 1)}'
+                                                : 'Juz ${firstAyah.juz} • Hizb ${((firstAyah.hizbQuarter - 1) ~/ 4) + 1}',
+                                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: c.textSecondary),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
+                                  if (!useOrnateFrame)
+                                    Container(
+                                      height: 1.2,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            c.primary.withValues(alpha: 0.08),
+                                            c.primary.withValues(alpha: 0.42),
+                                            c.accentGold.withValues(alpha: 0.5),
+                                            c.primary.withValues(alpha: 0.42),
+                                            c.primary.withValues(alpha: 0.08),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
 
                                 if (isOpeningSpread && fitVerticalToScreen)
                                   Expanded(
@@ -2214,11 +2249,24 @@ class _MushafScreenState extends State<MushafScreen> {
                                     children: _buildFullPageContent(c, ayahs, fontSize: fitSize),
                                   ),
                               ],
-                            ),
+                            );
+
+                    return Stack(
+                      children: [
+                        if (useOrnateFrame)
+                          IslamicMushafPageFrame(
+                            isOpeningSpread: isOpeningSpread,
+                            child: pageBodyColumn,
+                          )
+                        else
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
+                            child: pageBodyColumn,
                           ),
 
                         // Classic Printed Mushaf Page Medallion embedded RIGHT ON the bottom ornate border!
-                        Positioned(
+                        if (useOrnateFrame)
+                          Positioned(
                           bottom: 0,
                           left: 0,
                           right: 0,
@@ -2445,7 +2493,7 @@ class _MushafScreenState extends State<MushafScreen> {
       int cursor = 0;
       final highlightRanges = <({int start, int end, Color color})>[];
       final tajweedLabels = <({int start, int end, String label, Color color})>[];
-      final liftedMaddahs = <({int start, int end, Color color})>[];
+      final liftedMaddahs = <({int start, int end, Color color, bool isTatweel})>[];
 
       final highlightedGlobal = _selectedAyah?.globalNumber ?? _activeAyahGlobal;
       final colorTajweed = widget.state.tajweedMode != TajweedDisplayMode.textOnly;
@@ -2622,7 +2670,7 @@ class _MushafScreenState extends State<MushafScreen> {
     String txt,
     int startCursor,
     Color color,
-    List<({int start, int end, Color color})> out,
+    List<({int start, int end, Color color, bool isTatweel})> out,
   ) {
     if (!txt.contains('\u0670\u0653')) return txt;
     final sb = StringBuffer();
@@ -2630,9 +2678,10 @@ class _MushafScreenState extends State<MushafScreen> {
     for (int i = 0; i < txt.length; i++) {
       if (txt[i] == '\u0670' && i + 1 < txt.length && txt[i + 1] == '\u0653') {
         sb.write('\u0670');
+        final isTatweel = i > 0 && txt[i - 1] == '\u0640';
         final boxStart = outIdx > 0 ? startCursor + outIdx - 1 : startCursor + outIdx;
         final boxEnd = startCursor + outIdx + 1;
-        out.add((start: boxStart, end: boxEnd, color: color));
+        out.add((start: boxStart, end: boxEnd, color: color, isTatweel: isTatweel));
         outIdx += 1;
         i += 1;
       } else {
@@ -2746,7 +2795,7 @@ class _MushafScreenState extends State<MushafScreen> {
     final blockSpans = <InlineSpan>[];
     final blockHighlights = <({int start, int end, Color color})>[];
     final blockLabels = <({int start, int end, String label, Color color})>[];
-    final blockMaddahs = <({int start, int end, Color color})>[];
+    final blockMaddahs = <({int start, int end, Color color, bool isTatweel})>[];
     int blockCursor = 0;
     int blockLineCount = 0;
 
@@ -2755,7 +2804,7 @@ class _MushafScreenState extends State<MushafScreen> {
       final fullSpan = TextSpan(children: List<InlineSpan>.from(blockSpans));
       final highlightsCopy = List<({int start, int end, Color color})>.from(blockHighlights);
       final labelsCopy = List<({int start, int end, String label, Color color})>.from(blockLabels);
-      final maddahsCopy = List<({int start, int end, Color color})>.from(blockMaddahs);
+      final maddahsCopy = List<({int start, int end, Color color, bool isTatweel})>.from(blockMaddahs);
       final linesInBlock = blockLineCount;
 
       blockSpans.clear();
@@ -2828,7 +2877,7 @@ class _MushafScreenState extends State<MushafScreen> {
       final lineSpans = <InlineSpan>[];
       final lineHighlights = <({int start, int end, Color color})>[];
       final lineLabels = <({int start, int end, String label, Color color})>[];
-      final lineMaddahs = <({int start, int end, Color color})>[];
+      final lineMaddahs = <({int start, int end, Color color, bool isTatweel})>[];
       int localCursor = 0;
 
       for (int sIdx = 0; sIdx < line.segments.length; sIdx++) {
@@ -2988,7 +3037,7 @@ class _MushafScreenState extends State<MushafScreen> {
         blockLabels.add((start: lineOffset + l.start, end: lineOffset + l.end, label: l.label, color: l.color));
       }
       for (final m in lineMaddahs) {
-        blockMaddahs.add((start: lineOffset + m.start, end: lineOffset + m.end, color: m.color));
+        blockMaddahs.add((start: lineOffset + m.start, end: lineOffset + m.end, color: m.color, isTatweel: m.isTatweel));
       }
       blockCursor += localCursor;
       blockLineCount++;
@@ -3150,7 +3199,7 @@ class _RoundedAyahHighlightPainter extends CustomPainter {
 class _InlineTajweedLabelsPainter extends CustomPainter {
   final TextSpan textSpan;
   final List<({int start, int end, String label, Color color})> labels;
-  final List<({int start, int end, Color color})> liftedMaddahs;
+  final List<({int start, int end, Color color, bool isTatweel})> liftedMaddahs;
   final double fontSize;
   final TextAlign textAlign;
   final bool softWrap;
@@ -3188,14 +3237,15 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
           text: '\u0653',
           style: TextStyle(
             fontFamily: 'UthmanicHafs',
-            fontSize: fontSize * 0.95,
+            fontSize: fontSize * 0.92,
             fontWeight: FontWeight.w700,
             color: m.color,
           ),
         ),
         textDirection: TextDirection.rtl,
       )..layout();
-      mp.paint(canvas, Offset(b.center.dx - mp.width * 0.5, b.top - fontSize * 0.50));
+      final yLift = m.isTatweel ? fontSize * 0.54 : fontSize * 0.44;
+      mp.paint(canvas, Offset(b.center.dx - mp.width * 0.5, b.top - yLift));
     }
 
     final labelFontSize = (fontSize * 0.34).clamp(7.0, 10.5);

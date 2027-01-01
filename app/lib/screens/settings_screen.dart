@@ -108,18 +108,30 @@ class SettingsScreen extends StatelessWidget {
                       showSelectedIcon: false,
                       segments: [
                         ButtonSegment(
-                          value: 'AmiriQuran',
-                          label: Text(ar ? 'الأميري القرآني (مُوصى به)' : 'Amiri Quran', style: const TextStyle(fontSize: 12)),
-                        ),
-                        ButtonSegment(
                           value: 'UthmanicHafs',
                           label: Text(ar ? 'مجمع الملك فهد (حفص)' : 'KFGQPC Hafs', style: const TextStyle(fontSize: 12)),
+                        ),
+                        ButtonSegment(
+                          value: 'AmiriQuran',
+                          label: Text(ar ? 'الأميري القرآني' : 'Amiri Quran', style: const TextStyle(fontSize: 12)),
                         ),
                       ],
                       selected: {state.mushafFontFamily},
                       onSelectionChanged: (s) => state.setMushafFontFamily(s.first),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(ar ? 'إطار مزخرف لصفحات المصحف' : 'Ornate Page Border'),
+                      subtitle: Text(
+                        ar ? 'إيقافه يكبّر الخط لملء عرض الشاشة بالكامل (مُوصى به)' : 'Turn off for edge-to-edge maximum font size',
+                        style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                      ),
+                      value: state.showOrnateBorder,
+                      activeThumbColor: c.primary,
+                      onChanged: (v) => state.setShowOrnateBorder(v),
+                    ),
+                    const SizedBox(height: 8),
                     // Mushaf Vertical Font Height Stretch Slider
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -456,7 +468,7 @@ class SettingsScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(ar ? 'طمأنينة • الإصدار ١.٥.٠' : 'Tuma’ninah v1.5.0', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          Text(ar ? 'طمأنينة • الإصدار ١.٥.١' : 'Tuma’ninah v1.5.1', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
                           Text(ar ? 'المصحف والأذكار Offline ✓' : '100% Offline Ready ✓', style: TextStyle(fontSize: 11.5, color: c.success, fontWeight: FontWeight.w600)),
                         ],
                       ),
