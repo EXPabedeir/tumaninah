@@ -203,11 +203,18 @@ void main() {
     expect(state.pageInkStrokes[1], isNull);
   });
 
-  test('QuranSearchService normalizes Arabic harakat, dagger alif, and ranks Ayah-start matches first', () {
+  test('QuranSearchService normalizes Arabic harakat, dagger alif, and detects smart intents', () {
     expect(QuranSearchService.normalizeArabic('بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ'), 'بسم الله الرحمن');
     expect(QuranSearchService.normalizeArabic('ٱلصَّلَوٰةَ', expandDaggerAlif: true), 'الصلاه');
+    expect(QuranSearchService.toAsciiDigits('ص ١٦٧'), 'ص 167');
     expect(QuranSearchService.wordMatchesQuery('ٱلرَّحۡمَٰنِ', 'الرحمن'), isTrue);
     expect(QuranSearchService.wordMatchesQuery('ٱلصَّلَوٰةَ', 'الصلاة'), isTrue);
     expect(QuranSearchService.wordMatchesQuery('يَٰٓأَيُّهَا', 'يا أيها'), isTrue);
+
+    final pageIntent = QuranSearchService.instance.smartSearch('ص ١٦٧');
+    expect(pageIntent.directPage, 167);
+    final juzIntent = QuranSearchService.instance.smartSearch('جزء ٣٠');
+    expect(juzIntent.directJuz?.juz, 30);
+    expect(juzIntent.directJuz?.startPage, 582);
   });
 }

@@ -732,6 +732,7 @@ class _MushafScreenState extends State<MushafScreen> {
           _showChrome = true;
         });
       },
+      onJumpToPage: _jumpToPage,
     );
   }
 
