@@ -2436,7 +2436,7 @@ class _MushafScreenState extends State<MushafScreen> {
           ));
         }
 
-        // Stack Mutashabihat (⇄) and Sticky Note (●) ABOVE the Ayah ornament (zero extra horizontal width!)
+        // Stack Mutashabihat (⇄) and Sticky Note (📌) ABOVE the Ayah ornament (zero extra horizontal width!)
         final hasNote = widget.state.showNotes && widget.state.ayahNotes.containsKey(a.globalNumber);
         final hasMut = widget.state.showMutashabihat && MutashabihatService.instance.hasMatches(a);
         final marker = ' ﴿${TajweedParser.toArabicDigits(a.numberInSurah)}﴾';
@@ -2446,7 +2446,7 @@ class _MushafScreenState extends State<MushafScreen> {
           tajweedLabels.add((
             start: markerStart,
             end: cursor,
-            label: '${hasNote ? '●' : ''}${hasMut ? '⇄' : ''}',
+            label: '${hasNote ? '📌' : ''}${hasMut ? '⇄' : ''}',
             color: hasNote ? c.accentGold : c.primary,
           ));
         }
@@ -2796,11 +2796,11 @@ class _MushafScreenState extends State<MushafScreen> {
           final marker = ' ﴿${TajweedParser.toArabicDigits(ayah.numberInSurah)}﴾';
           final markerStart = localCursor;
           localCursor += marker.length;
-          if (showInlineLabels && (hasMut || hasNote)) {
+          if (hasMut || hasNote) {
             lineLabels.add((
               start: markerStart,
               end: localCursor,
-              label: '${hasNote ? '●' : ''}${hasMut ? '⇄' : ''}',
+              label: '${hasNote ? '📌' : ''}${hasMut ? '⇄' : ''}',
               color: hasNote ? c.accentGold : c.primary,
             ));
           }
@@ -3056,14 +3056,15 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
       final b = boxes.first.toRect();
       if (b.width <= 0 || b.height <= 0) continue;
 
+      final isPinMarker = item.label.contains('📌');
       final labelPainter = TextPainter(
         text: TextSpan(
           text: item.label,
           style: TextStyle(
-            fontFamily: 'Cairo',
-            fontSize: labelFontSize,
+            fontFamily: isPinMarker ? null : 'Cairo',
+            fontSize: isPinMarker ? (labelFontSize * 1.25).clamp(9.5, 13.5) : labelFontSize,
             fontWeight: FontWeight.w700,
-            color: item.color.withValues(alpha: 0.90),
+            color: item.color.withValues(alpha: 0.92),
             height: 1.0,
           ),
         ),
