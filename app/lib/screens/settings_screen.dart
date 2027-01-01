@@ -98,6 +98,28 @@ class SettingsScreen extends StatelessWidget {
                       onChanged: (v) => state.setAutoAdvance(v),
                     ),
                     const Divider(height: 18),
+                    // Mushaf Calligraphy Font Switcher (Amiri Quran vs KFGQPC Uthmanic Hafs)
+                    Text(
+                      ar ? 'خط المصحف الشريف' : 'Mushaf Calligraphy Font',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary),
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(
+                          value: 'AmiriQuran',
+                          label: Text(ar ? 'الأميري القرآني (مُوصى به)' : 'Amiri Quran', style: const TextStyle(fontSize: 12)),
+                        ),
+                        ButtonSegment(
+                          value: 'UthmanicHafs',
+                          label: Text(ar ? 'مجمع الملك فهد (حفص)' : 'KFGQPC Hafs', style: const TextStyle(fontSize: 12)),
+                        ),
+                      ],
+                      selected: {state.mushafFontFamily},
+                      onSelectionChanged: (s) => state.setMushafFontFamily(s.first),
+                    ),
+                    const SizedBox(height: 14),
                     // Mushaf Vertical Font Height Stretch Slider
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -177,7 +199,7 @@ class SettingsScreen extends StatelessWidget {
                               textDirection: TextDirection.rtl,
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontFamily: 'UthmanicHafs',
+                                fontFamily: state.mushafFontFamily,
                                 fontSize: 22,
                                 fontWeight: FontWeight.w700,
                                 height: 1.6,
@@ -402,8 +424,8 @@ class SettingsScreen extends StatelessWidget {
                       icon: Icons.code_rounded,
                       title: ar ? 'الخطوط والترخيص المفتوح' : 'Fonts & Open-Source License',
                       body: ar
-                          ? 'خط مصحف الحرم المكي والمدينة (KFGQPC Uthmanic Script HAFS v20) من مجمع الملك فهد لطباعة المصحف الشريف، مع خط Cairo بترخيص SIL OFL. تطبيق «طمأنينة» مفتوح المصدر برخصة MIT (github.com/EXPabedeir/tumaninah).'
-                          : 'Official King Fahd Complex Uthmanic Hafs v20 font (KFGQPC) & Cairo font (SIL OFL). Tuma’ninah is 100% open-source under the MIT License (github.com/EXPabedeir/tumaninah).',
+                          ? 'خط الأميري القرآني (Amiri Quran) وخط مجمع الملك فهد (KFGQPC Uthmanic Script HAFS v20)، مع خط Cairo بترخيص SIL OFL. تطبيق «طمأنينة» مفتوح المصدر برخصة MIT (github.com/EXPabedeir/tumaninah).'
+                          : 'Amiri Quran & Official King Fahd Complex Uthmanic Hafs v20 fonts (SIL OFL) & Cairo font. Tuma’ninah is 100% open-source under the MIT License (github.com/EXPabedeir/tumaninah).',
                     ),
                   ],
                 ),
@@ -434,7 +456,7 @@ class SettingsScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(ar ? 'طمأنينة • الإصدار ١.٤.٤' : 'Tuma’ninah v1.4.4', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          Text(ar ? 'طمأنينة • الإصدار ١.٥.٠' : 'Tuma’ninah v1.5.0', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
                           Text(ar ? 'المصحف والأذكار Offline ✓' : '100% Offline Ready ✓', style: TextStyle(fontSize: 11.5, color: c.success, fontWeight: FontWeight.w600)),
                         ],
                       ),

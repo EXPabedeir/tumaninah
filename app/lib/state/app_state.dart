@@ -55,6 +55,7 @@ class AppState extends ChangeNotifier {
   MushafViewMode mushafViewMode = MushafViewMode.fullPage;
   double fontSize = 24.0;
   double fontHeightScale = 1.0; // 0.85..1.35 vertical glyph height stretch
+  String mushafFontFamily = 'AmiriQuran'; // 'AmiriQuran' (crisp Maddah above Dagger Alif) or 'UthmanicHafs'
   TajweedDisplayMode tajweedMode = TajweedDisplayMode.coloredOnly;
   bool get tajweedEnabled => tajweedMode != TajweedDisplayMode.textOnly;
   String reciterId = 'husary_muallim';
@@ -104,6 +105,8 @@ class AppState extends ChangeNotifier {
     mushafViewMode = MushafViewMode.values[vmIdx.clamp(0, 1)];
     fontSize = _prefs.getDouble('fontSize') ?? 24.0;
     fontHeightScale = (_prefs.getDouble('fontHeightScale') ?? 1.0).clamp(0.85, 1.35);
+    final savedFont = _prefs.getString('mushafFontFamily');
+    mushafFontFamily = (savedFont == 'UthmanicHafs' || savedFont == 'AmiriQuran') ? savedFont! : 'AmiriQuran';
     final tmModeIdx = _prefs.getInt('tajweedMode');
     if (tmModeIdx != null) {
       tajweedMode = TajweedDisplayMode.values[tmModeIdx.clamp(0, TajweedDisplayMode.values.length - 1)];
@@ -249,6 +252,13 @@ class AppState extends ChangeNotifier {
   void setFontHeightScale(double scale) {
     fontHeightScale = scale.clamp(0.85, 1.35);
     _prefs.setDouble('fontHeightScale', fontHeightScale);
+    notifyListeners();
+  }
+
+  void setMushafFontFamily(String family) {
+    if (family != 'AmiriQuran' && family != 'UthmanicHafs') return;
+    mushafFontFamily = family;
+    _prefs.setString('mushafFontFamily', family);
     notifyListeners();
   }
 

@@ -1897,7 +1897,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                 colors: c,
                                 tajweedEnabled: widget.state.tajweedEnabled,
                                 baseStyle: TextStyle(
-                                  fontFamily: 'UthmanicHafs',
+                                  fontFamily: widget.state.mushafFontFamily,
                                   fontSize: widget.state.fontSize,
                                   height: 1.95,
                                   color: c.textPrimary,
@@ -1951,15 +1951,15 @@ class _MushafScreenState extends State<MushafScreen> {
         final fitVerticalToScreen = useExact15Line && !isLandscape;
         final isOpeningSpread = pageNum == 1 || pageNum == 2;
         final frameMaxWidth = isLandscape ? math.min(constraints.maxWidth - 20, 920.0) : 660.0;
-        final horizontalFrameInset = isOpeningSpread ? 64.0 : 52.0;
-        final contentWidth = math.max(200.0, math.min(constraints.maxWidth - (isLandscape ? 48 : 16) - horizontalFrameInset, frameMaxWidth - horizontalFrameInset)).toDouble();
-        final contentHeight = math.max(220.0, usableHeight - 38.0);
+        final horizontalFrameInset = isOpeningSpread ? 56.0 : 38.0;
+        final contentWidth = math.max(200.0, math.min(constraints.maxWidth - (isLandscape ? 24 : 4) - horizontalFrameInset, frameMaxWidth - horizontalFrameInset)).toDouble();
+        final contentHeight = math.max(220.0, usableHeight - 36.0);
         final fitSize = useExact15Line
             ? (isLandscape
                 // Landscape: size purely by width so every line is BIG & fills edge-to-edge!
-                ? (contentWidth / 19.5).clamp(24.0, 36.0)
-                // Portrait: size generously by width so the 15 lines fill 100% of the frame width!
-                : (contentWidth / 15.2).clamp(18.5, 28.0))
+                ? (contentWidth / 18.0).clamp(26.0, 38.0)
+                // Portrait: generous edge-to-edge sizing so all 15 lines fill 100% of the page!
+                : (contentWidth / 13.8).clamp(20.5, 31.0))
             : _computeAdaptivePageFontSize(
                 ayahs: ayahs,
                 width: contentWidth,
@@ -1972,7 +1972,7 @@ class _MushafScreenState extends State<MushafScreen> {
             constraints: BoxConstraints(maxWidth: frameMaxWidth),
             child: SingleChildScrollView(
               physics: (_penMode || fitVerticalToScreen) ? const NeverScrollableScrollPhysics() : const ClampingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(isLandscape ? 10 : 6, topPad, isLandscape ? 10 : 6, bottomPad),
+              padding: EdgeInsets.fromLTRB(isLandscape ? 8 : 2, topPad, isLandscape ? 8 : 2, bottomPad),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: usableHeight,
@@ -2339,7 +2339,7 @@ class _MushafScreenState extends State<MushafScreen> {
       final mid = (low + high) * 0.5;
       tp.text = TextSpan(
         text: sampleText,
-        style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: mid, height: lineHeight),
+        style: TextStyle(fontFamily: widget.state.mushafFontFamily, fontSize: mid, height: lineHeight),
       );
       tp.layout(maxWidth: math.max(120.0, width));
       if (tp.height <= targetHeight) {
@@ -2483,8 +2483,9 @@ class _MushafScreenState extends State<MushafScreen> {
           }
         }
 
+        final quranFont = widget.state.mushafFontFamily;
         final baseStyle = TextStyle(
-          fontFamily: 'UthmanicHafs',
+          fontFamily: quranFont,
           fontSize: fontSize,
           height: lineHeight,
           color: c.textPrimary,
@@ -2500,12 +2501,14 @@ class _MushafScreenState extends State<MushafScreen> {
 
         for (final sp in parsed) {
           final rawTxt = sp.text ?? '';
-          final txt = _stripAndRecordLiftedMaddahs(
-            rawTxt,
-            cursor,
-            sp.style?.color ?? c.textPrimary,
-            liftedMaddahs,
-          );
+          final txt = quranFont == 'UthmanicHafs'
+              ? _stripAndRecordLiftedMaddahs(
+                  rawTxt,
+                  cursor,
+                  sp.style?.color ?? c.textPrimary,
+                  liftedMaddahs,
+                )
+              : rawTxt;
           cursor += txt.length;
           spans.add(TextSpan(
             text: txt,
@@ -2643,7 +2646,8 @@ class _MushafScreenState extends State<MushafScreen> {
   /// Measures and caches the pixel-exact natural width of a single Uthmani line so
   /// all 15 lines align to 0.5px razor-straight margins AND repeat views hit cache in 0ms!
   double _measureExactLineWidth(String plain, double fontSize) {
-    final key = '${fontSize.toStringAsFixed(1)}_${plain.hashCode}_${plain.length}';
+    final fontFam = widget.state.mushafFontFamily;
+    final key = '${fontFam}_${fontSize.toStringAsFixed(1)}_${plain.hashCode}_${plain.length}';
     final cached = _exactLineWidthCache[key];
     if (cached != null) return cached;
 
@@ -2651,7 +2655,7 @@ class _MushafScreenState extends State<MushafScreen> {
       text: TextSpan(
         text: plain,
         style: TextStyle(
-          fontFamily: 'UthmanicHafs',
+          fontFamily: fontFam,
           fontSize: fontSize,
           fontWeight: FontWeight.w700,
         ),
@@ -2877,8 +2881,9 @@ class _MushafScreenState extends State<MushafScreen> {
           }
         }
 
+        final quranFont = widget.state.mushafFontFamily;
         final baseStyle = TextStyle(
-          fontFamily: 'UthmanicHafs',
+          fontFamily: quranFont,
           fontSize: fontSize,
           height: lineHeight,
           color: c.textPrimary,
@@ -2894,12 +2899,14 @@ class _MushafScreenState extends State<MushafScreen> {
 
         for (final sp in parsedSpans) {
           final rawTxt = sp.text ?? '';
-          final txt = _stripAndRecordLiftedMaddahs(
-            rawTxt,
-            localCursor,
-            sp.style?.color ?? c.textPrimary,
-            lineMaddahs,
-          );
+          final txt = quranFont == 'UthmanicHafs'
+              ? _stripAndRecordLiftedMaddahs(
+                  rawTxt,
+                  localCursor,
+                  sp.style?.color ?? c.textPrimary,
+                  lineMaddahs,
+                )
+              : rawTxt;
           localCursor += txt.length;
           lineSpans.add(TextSpan(
             text: txt,
@@ -3188,7 +3195,7 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
         ),
         textDirection: TextDirection.rtl,
       )..layout();
-      mp.paint(canvas, Offset(b.center.dx - mp.width * 0.5, b.top - fontSize * 0.42));
+      mp.paint(canvas, Offset(b.center.dx - mp.width * 0.5, b.top - fontSize * 0.50));
     }
 
     final labelFontSize = (fontSize * 0.34).clamp(7.0, 10.5);
