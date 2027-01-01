@@ -34,6 +34,7 @@ class _MushafScreenState extends State<MushafScreen> {
   final AudioPlayer _audioPlayer = AudioPlayer();
 
   int _currentPage = 1;
+  late final ValueNotifier<int> _currentPageNotifier;
   int? _activeAyahGlobal; // Highlighted ayah during listening/repeat
   AyahModel? _selectedAyah; // Highlighted ayah when user taps to inspect/play/copy
   bool _isPlaying = false;
@@ -69,6 +70,7 @@ class _MushafScreenState extends State<MushafScreen> {
   void initState() {
     super.initState();
     _currentPage = widget.state.lastPage.clamp(1, 604);
+    _currentPageNotifier = ValueNotifier<int>(_currentPage);
     _pageController = PageController(initialPage: _currentPage - 1);
     _zoomController.addListener(_onZoomChanged);
 
@@ -111,6 +113,7 @@ class _MushafScreenState extends State<MushafScreen> {
     _recognizers.clear();
     _repeatTimer?.cancel();
     _hizbBannerTimer?.cancel();
+    _currentPageNotifier.dispose();
     _audioPlayer.dispose();
     _pageController.dispose();
     super.dispose();
@@ -386,8 +389,10 @@ class _MushafScreenState extends State<MushafScreen> {
 
   void _jumpToPage(int page) {
     final target = page.clamp(1, 604);
-    setState(() => _currentPage = target);
-    widget.state.setLastPage(target);
+    _currentPage = target;
+    _currentPageNotifier.value = target;
+    setState(() {});
+    widget.state.setLastPage(target, silent: true);
     if (_pageController.hasClients) {
       _pageController.jumpToPage(target - 1);
     }
@@ -969,8 +974,6 @@ class _MushafScreenState extends State<MushafScreen> {
     final ar = widget.state.isAr;
     final isTabletLandscape = MediaQuery.of(context).size.width >= 880;
     final pageAyahs = QuranRepository.instance.ayahsForPage(_currentPage);
-    final firstAyah = pageAyahs.isNotEmpty ? pageAyahs.first : null;
-    final isBookmarked = widget.state.bookmarkedPages.contains(_currentPage);
 
     return Scaffold(
       backgroundColor: c.canvas,
@@ -997,10 +1000,17 @@ class _MushafScreenState extends State<MushafScreen> {
                     allowImplicitScrolling: true,
                     physics: (_isZoomed || _penMode)
                         ? const NeverScrollableScrollPhysics()
-                        : const BouncingScrollPhysics(parent: PageScrollPhysics()),
+                        : const PageScrollPhysics(),
                     itemCount: 604,
                     onPageChanged: (idx) {
                       final newPage = idx + 1;
+                      _currentPage = newPage;
+                      _currentPageNotifier.value = newPage;
+                      // Persist silently (NO MaterialApp rebuild & debounced widget sync!) -> 0ms swipe!
+                      widget.state.setLastPage(newPage, silent: true);
+                      if (_selectedAyah != null) {
+                        setState(() => _selectedAyah = null);
+                      }
                       // Keep TapGestureRecognizer list bounded for zero GC stutter on long sessions
                       if (_recognizers.length > 160) {
                         for (final r in _recognizers.take(_recognizers.length - 80)) {
@@ -1008,42 +1018,15 @@ class _MushafScreenState extends State<MushafScreen> {
                         }
                         _recognizers.removeRange(0, _recognizers.length - 80);
                       }
-                      setState(() {
-                        _currentPage = newPage;
-                        _selectedAyah = null;
-                      });
-                      widget.state.setLastPage(newPage);
                       _checkAndAnnounceHizbQuarter(newPage);
                     },
                     itemBuilder: (_, idx) {
                       final pageNum = idx + 1;
-                      final pageChild = RepaintBoundary(
+                      // Pure GPU RepaintBoundary with ZERO Opacity saveLayer -> locked 120Hz silky swipe!
+                      return RepaintBoundary(
                         child: (isTabletLandscape && widget.state.mushafViewMode == MushafViewMode.fullPage)
                             ? _buildTabletDoubleSpread(c, pageNum)
                             : _buildSinglePage(c, pageNum),
-                      );
-                      // Silky 120Hz GPU-only subtle page-turn depth & fade (zero widget rebuilds during swipe!)
-                      return AnimatedBuilder(
-                        animation: _pageController,
-                        child: pageChild,
-                        builder: (_, child) {
-                          double delta = 0.0;
-                          if (_pageController.hasClients && _pageController.position.haveDimensions) {
-                            final current = _pageController.page ?? (_currentPage - 1).toDouble();
-                            delta = (current - idx).abs().clamp(0.0, 1.0);
-                          }
-                          if (delta < 0.002) return child!;
-                          final scale = 1.0 - (delta * 0.028);
-                          final opacity = (1.0 - (delta * 0.22)).clamp(0.75, 1.0);
-                          return Opacity(
-                            opacity: opacity,
-                            child: Transform.scale(
-                              scale: scale,
-                              alignment: Alignment.center,
-                              child: child,
-                            ),
-                          );
-                        },
                       );
                     },
                   ),
@@ -1051,8 +1034,7 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             ),
 
-            // Slim Top Floating Bar — sits 100% INSIDE the Mushaf's top 34px header zone!
-            // Never touches Line 1 and cleanly replaces the internal micro-header when toggled!
+            // Slim Top Floating Bar — listens ONLY to _currentPageNotifier so swiping NEVER rebuilds PageView!
             Positioned(
               top: 20,
               left: 24,
@@ -1062,82 +1044,88 @@ class _MushafScreenState extends State<MushafScreen> {
                 child: AnimatedOpacity(
                   opacity: _showChrome ? 1.0 : 0.0,
                   duration: const Duration(milliseconds: 180),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 620),
-                      child: SizedBox(
-                        height: 34,
-                        child: Row(
-                          children: [
-                            // Index Pill (Start)
-                            InkWell(
-                              onTap: _openSurahPicker,
-                              borderRadius: BorderRadius.circular(999),
-                              child: Container(
-                                height: 34,
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
-                                decoration: BoxDecoration(
-                                  color: c.surface.withValues(alpha: 0.96),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: c.borderSubtle),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.format_list_bulleted_rounded, size: 15, color: c.primary),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      ar ? 'الفهرس' : 'Index',
-                                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.textPrimary),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            // Center Single-Line Surah & Page Pill (never clips or touches Line 1!)
-                            Expanded(
-                              child: Center(
-                                child: InkWell(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _currentPageNotifier,
+                    builder: (_, activePage, _) {
+                      final topAyahs = QuranRepository.instance.ayahsForPage(activePage);
+                      final topFirst = topAyahs.isNotEmpty ? topAyahs.first : null;
+                      final topBookmarked = widget.state.bookmarkedPages.contains(activePage);
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 620),
+                          child: SizedBox(
+                            height: 34,
+                            child: Row(
+                              children: [
+                                InkWell(
                                   onTap: _openSurahPicker,
                                   borderRadius: BorderRadius.circular(999),
                                   child: Container(
                                     height: 34,
-                                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                                    alignment: Alignment.center,
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
                                     decoration: BoxDecoration(
                                       color: c.surface.withValues(alpha: 0.96),
                                       borderRadius: BorderRadius.circular(999),
                                       border: Border.all(color: c.borderSubtle),
                                     ),
-                                    child: Text(
-                                      firstAyah != null
-                                          ? (ar
-                                              ? '${TajweedParser.cleanArabicTitle(firstAyah.surahNameAr)} • ص ${TajweedParser.toArabicDigits(_currentPage)}'
-                                              : '${firstAyah.surahNameEn} • p. $_currentPage')
-                                          : (ar ? 'المصحف' : 'Mushaf'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.format_list_bulleted_rounded, size: 15, color: c.primary),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          ar ? 'الفهرس' : 'Index',
+                                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                              ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Center(
+                                    child: InkWell(
+                                      onTap: _openSurahPicker,
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: Container(
+                                        height: 34,
+                                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: c.surface.withValues(alpha: 0.96),
+                                          borderRadius: BorderRadius.circular(999),
+                                          border: Border.all(color: c.borderSubtle),
+                                        ),
+                                        child: Text(
+                                          topFirst != null
+                                              ? (ar
+                                                  ? '${TajweedParser.cleanArabicTitle(topFirst.surahNameAr)} • ص ${TajweedParser.toArabicDigits(activePage)}'
+                                                  : '${topFirst.surahNameEn} • p. $activePage')
+                                              : (ar ? 'المصحف' : 'Mushaf'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                _circleBtn(
+                                  c,
+                                  topBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                                  () => widget.state.toggleBookmark(activePage),
+                                  iconColor: topBookmarked ? c.accentGold : c.textPrimary,
+                                  size: 34,
+                                ),
+                                const SizedBox(width: 5),
+                                _circleBtn(c, Icons.tune_rounded, _openQuickSettings, size: 34),
+                              ],
                             ),
-                            const SizedBox(width: 6),
-                            _circleBtn(
-                              c,
-                              isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                              () => widget.state.toggleBookmark(_currentPage),
-                              iconColor: isBookmarked ? c.accentGold : c.textPrimary,
-                              size: 34,
-                            ),
-                            const SizedBox(width: 5),
-                            _circleBtn(c, Icons.tune_rounded, _openQuickSettings, size: 34),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ),
               ),

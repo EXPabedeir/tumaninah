@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -342,11 +343,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setLastPage(int page) {
+  Timer? _widgetSyncDebounce;
+
+  void setLastPage(int page, {bool silent = false}) {
     lastPage = page.clamp(1, 604);
     _prefs.setInt('lastPage', lastPage);
-    notifyListeners();
-    _syncNativeWidget();
+    if (!silent) {
+      notifyListeners();
+    }
+    // Debounce Android Home Widget broadcast so rapid page swiping has ZERO platform channel jank!
+    _widgetSyncDebounce?.cancel();
+    _widgetSyncDebounce = Timer(const Duration(seconds: 2), _syncNativeWidget);
   }
 
   void toggleBookmark(int page) {

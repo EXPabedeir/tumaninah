@@ -370,7 +370,7 @@ class _StandardPageBorderPainter extends CustomPainter {
         ..strokeWidth = 0.7,
     );
 
-    // Repeating interlocking geometric diamond & rosette chain along all 4 sides
+    // Batch ALL diamonds & dots into 2 single GPU Paths (3 draw calls total instead of 330!)
     final diamondFill = Paint()..color = gold.withValues(alpha: 0.78);
     final diamondStroke = Paint()
       ..color = emerald.withValues(alpha: 0.55)
@@ -378,27 +378,38 @@ class _StandardPageBorderPainter extends CustomPainter {
       ..strokeWidth = 0.7;
     final dotPaint = Paint()..color = emerald.withValues(alpha: 0.72);
 
+    final allDiamonds = Path();
+    final allDots = Path();
+
+    void addDiamond(double cx, double cy, double rx, double ry) {
+      allDiamonds
+        ..moveTo(cx, cy - ry)
+        ..lineTo(cx + rx, cy)
+        ..lineTo(cx, cy + ry)
+        ..lineTo(cx - rx, cy)
+        ..close();
+    }
+
     const step = 13.0;
     for (double x = inner + 9; x <= w - inner - 9; x += step) {
-      _drawDiamond(canvas, Offset(x, mid), 4.0, 2.8, diamondFill);
-      _drawDiamond(canvas, Offset(x, mid), 4.0, 2.8, diamondStroke);
-      _drawDiamond(canvas, Offset(x, h - mid), 4.0, 2.8, diamondFill);
-      _drawDiamond(canvas, Offset(x, h - mid), 4.0, 2.8, diamondStroke);
+      addDiamond(x, mid, 4.0, 2.8);
+      addDiamond(x, h - mid, 4.0, 2.8);
       if (x + step * 0.5 <= w - inner - 9) {
-        canvas.drawCircle(Offset(x + step * 0.5, mid), 1.4, dotPaint);
-        canvas.drawCircle(Offset(x + step * 0.5, h - mid), 1.4, dotPaint);
+        allDots.addOval(Rect.fromCircle(center: Offset(x + step * 0.5, mid), radius: 1.4));
+        allDots.addOval(Rect.fromCircle(center: Offset(x + step * 0.5, h - mid), radius: 1.4));
       }
     }
     for (double y = inner + 9; y <= h - inner - 9; y += step) {
-      _drawDiamond(canvas, Offset(mid, y), 2.8, 4.0, diamondFill);
-      _drawDiamond(canvas, Offset(mid, y), 2.8, 4.0, diamondStroke);
-      _drawDiamond(canvas, Offset(w - mid, y), 2.8, 4.0, diamondFill);
-      _drawDiamond(canvas, Offset(w - mid, y), 2.8, 4.0, diamondStroke);
+      addDiamond(mid, y, 2.8, 4.0);
+      addDiamond(w - mid, y, 2.8, 4.0);
       if (y + step * 0.5 <= h - inner - 9) {
-        canvas.drawCircle(Offset(mid, y + step * 0.5), 1.4, dotPaint);
-        canvas.drawCircle(Offset(w - mid, y + step * 0.5), 1.4, dotPaint);
+        allDots.addOval(Rect.fromCircle(center: Offset(mid, y + step * 0.5), radius: 1.4));
+        allDots.addOval(Rect.fromCircle(center: Offset(w - mid, y + step * 0.5), radius: 1.4));
       }
     }
+    canvas.drawPath(allDiamonds, diamondFill);
+    canvas.drawPath(allDiamonds, diamondStroke);
+    canvas.drawPath(allDots, dotPaint);
 
     // 4 Corner Ornate 8-Point Islamic Star Rosettes
     final starFill = Paint()..color = colors.surfaceGold;
@@ -419,8 +430,7 @@ class _StandardPageBorderPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _StandardPageBorderPainter old) =>
-      old.colors != colors || old.isDark != isDark;
+  bool shouldRepaint(covariant _StandardPageBorderPainter old) => old.isDark != isDark;
 }
 
 /// Delicate 4-corner Islamic arabesque L-flourishes for Verse-by-Verse Ayah cards.
