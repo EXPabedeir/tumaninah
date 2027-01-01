@@ -2,7 +2,7 @@ name: tumaninah
 description: "طمأنينة (Tuma'ninah) — Calm Interactive Mushaf with Color-Coded Tajweed & Smart Auto-Advance Adhkar."
 publish_to: 'none'
 
-version: 1.3.4+57
+version: 1.4.0+58
 
 environment:
   sdk: ^3.12.2

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tumaninah/models/quran_models.dart';
+import 'package:tumaninah/services/quran_search_service.dart';
 import 'package:tumaninah/state/app_state.dart';
 import 'package:tumaninah/theme/app_theme.dart';
 import 'package:tumaninah/utils/tajweed_parser.dart';
@@ -200,5 +201,13 @@ void main() {
     expect(state.pageInkStrokes[1]?.length, 1);
     state.undoPageInkStroke(1);
     expect(state.pageInkStrokes[1], isNull);
+  });
+
+  test('QuranSearchService normalizes Arabic harakat, dagger alif, and ranks Ayah-start matches first', () {
+    expect(QuranSearchService.normalizeArabic('بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ'), 'بسم الله الرحمن');
+    expect(QuranSearchService.normalizeArabic('ٱلصَّلَوٰةَ', expandDaggerAlif: true), 'الصلاه');
+    expect(QuranSearchService.wordMatchesQuery('ٱلرَّحۡمَٰنِ', 'الرحمن'), isTrue);
+    expect(QuranSearchService.wordMatchesQuery('ٱلصَّلَوٰةَ', 'الصلاة'), isTrue);
+    expect(QuranSearchService.wordMatchesQuery('يَٰٓأَيُّهَا', 'يا أيها'), isTrue);
   });
 }

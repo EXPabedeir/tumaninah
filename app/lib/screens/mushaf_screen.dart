@@ -17,6 +17,7 @@ import '../theme/app_theme.dart';
 import '../utils/tajweed_parser.dart';
 import '../widgets/islamic_mushaf_frame.dart';
 import '../widgets/mushaf_study_sheets.dart';
+import '../widgets/quran_search_sheet.dart';
 import '../widgets/reciter_picker_sheet.dart';
 import '../widgets/tuma_motion.dart';
 import '../widgets/tuma_toast.dart';
@@ -495,6 +496,37 @@ class _MushafScreenState extends State<MushafScreen> {
                   ),
                   const SizedBox(height: 12),
 
+                  // 1-Tap Jump to Smart Ayah / Word / Beginning-of-Ayah Search
+                  InkWell(
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _openAyahSearch();
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: c.surfaceEmerald.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: c.primary.withValues(alpha: 0.3)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.manage_search_rounded, size: 19, color: c.primary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              ar ? 'البحث بكلمة أو بداية آية في القرآن كله...' : 'Search by word or Ayah opening...',
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.primary),
+                            ),
+                          ),
+                          Icon(Icons.arrow_forward_ios_rounded, size: 13, color: c.primary),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
                   // 3 Clean Segmented Tabs: Surahs | 30 Juz | Bookmarks
                   SegmentedButton<int>(
                     segments: [
@@ -686,6 +718,20 @@ class _MushafScreenState extends State<MushafScreen> {
           );
         },
       ),
+    );
+  }
+
+  void _openAyahSearch() {
+    showQuranSearchSheet(
+      context,
+      isAr: widget.state.isAr,
+      onSelectAyah: (ayah) {
+        _jumpToPage(ayah.page);
+        setState(() {
+          _selectedAyah = ayah;
+          _showChrome = true;
+        });
+      },
     );
   }
 
@@ -1137,6 +1183,15 @@ class _MushafScreenState extends State<MushafScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 6),
+                                _circleBtn(
+                                  c,
+                                  Icons.search_rounded,
+                                  _openAyahSearch,
+                                  iconColor: c.primary,
+                                  size: 34,
+                                  tooltip: ar ? 'بحث في الآيات' : 'Search Ayahs',
+                                ),
+                                const SizedBox(width: 5),
                                 _circleBtn(
                                   c,
                                   topBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
