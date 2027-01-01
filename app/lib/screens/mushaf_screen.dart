@@ -1025,6 +1025,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
     return Scaffold(
       backgroundColor: c.canvas,
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: Stack(
           children: [
@@ -1899,7 +1900,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                   fontSize: widget.state.fontSize,
                                   height: 1.95,
                                   color: c.textPrimary,
-                                  fontWeight: FontWeight.w500,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                               TextSpan(
@@ -2066,7 +2067,21 @@ class _MushafScreenState extends State<MushafScreen> {
                                                       if (pageNotesAyahs.isNotEmpty) ...[
                                                         if (pageMutashabihatAyahs.isNotEmpty) const SizedBox(width: 4),
                                                         InkWell(
-                                                          onTap: () => showStickyNoteDialog(context: context, ayah: pageNotesAyahs.first, state: widget.state),
+                                                          onTap: () => showPageNotesSheet(
+                                                            context: context,
+                                                            pageNum: pageNum,
+                                                            pageAyahs: ayahs,
+                                                            state: widget.state,
+                                                            onJumpToAyah: (targetAyah) {
+                                                              if (targetAyah.page != _currentPage) {
+                                                                _jumpToPage(targetAyah.page);
+                                                              }
+                                                              setState(() {
+                                                                _selectedAyah = targetAyah;
+                                                                _showChrome = true;
+                                                              });
+                                                            },
+                                                          ),
                                                           borderRadius: BorderRadius.circular(999),
                                                           child: Container(
                                                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
@@ -2429,6 +2444,7 @@ class _MushafScreenState extends State<MushafScreen> {
       int cursor = 0;
       final highlightRanges = <({int start, int end, Color color})>[];
       final tajweedLabels = <({int start, int end, String label, Color color})>[];
+      final liftedMaddahs = <({int start, int end, Color color})>[];
 
       final highlightedGlobal = _selectedAyah?.globalNumber ?? _activeAyahGlobal;
       final colorTajweed = widget.state.tajweedMode != TajweedDisplayMode.textOnly;
@@ -2471,7 +2487,7 @@ class _MushafScreenState extends State<MushafScreen> {
           fontSize: fontSize,
           height: lineHeight,
           color: c.textPrimary,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w700,
         );
 
         final parsed = TajweedParser.parse(
@@ -2482,7 +2498,13 @@ class _MushafScreenState extends State<MushafScreen> {
         );
 
         for (final sp in parsed) {
-          final txt = sp.text ?? '';
+          final rawTxt = sp.text ?? '';
+          final txt = _stripAndRecordLiftedMaddahs(
+            rawTxt,
+            cursor,
+            sp.style?.color ?? c.textPrimary,
+            liftedMaddahs,
+          );
           cursor += txt.length;
           spans.add(TextSpan(
             text: txt,
@@ -2542,10 +2564,11 @@ class _MushafScreenState extends State<MushafScreen> {
                       ranges: highlightRanges,
                     )
                   : null,
-              foregroundPainter: tajweedLabels.isNotEmpty
+              foregroundPainter: (tajweedLabels.isNotEmpty || liftedMaddahs.isNotEmpty)
                   ? _InlineTajweedLabelsPainter(
                       textSpan: fullSpan,
                       labels: tajweedLabels,
+                      liftedMaddahs: liftedMaddahs,
                       fontSize: fontSize,
                     )
                   : null,
@@ -2588,6 +2611,34 @@ class _MushafScreenState extends State<MushafScreen> {
     );
   }
 
+  /// Separates `U+0670 + U+0653` (Dagger Alif + Wavy Maddah) so the Dagger Alif renders
+  /// cleanly in the TextSpan while the foregroundPainter lifts the authentic wavy Maddah (`ٓ`)
+  /// cleanly ABOVE it with crisp white space (zero `+` cross collision!).
+  String _stripAndRecordLiftedMaddahs(
+    String txt,
+    int startCursor,
+    Color color,
+    List<({int start, int end, Color color})> out,
+  ) {
+    if (!txt.contains('\u0670\u0653')) return txt;
+    final sb = StringBuffer();
+    int outIdx = 0;
+    for (int i = 0; i < txt.length; i++) {
+      if (txt[i] == '\u0670' && i + 1 < txt.length && txt[i + 1] == '\u0653') {
+        sb.write('\u0670');
+        final boxStart = outIdx > 0 ? startCursor + outIdx - 1 : startCursor + outIdx;
+        final boxEnd = startCursor + outIdx + 1;
+        out.add((start: boxStart, end: boxEnd, color: color));
+        outIdx += 1;
+        i += 1;
+      } else {
+        sb.write(txt[i]);
+        outIdx += 1;
+      }
+    }
+    return sb.toString();
+  }
+
   /// Measures and caches the pixel-exact natural width of a single Uthmani line so
   /// all 15 lines align to 0.5px razor-straight margins AND repeat views hit cache in 0ms!
   double _measureExactLineWidth(String plain, double fontSize) {
@@ -2601,7 +2652,7 @@ class _MushafScreenState extends State<MushafScreen> {
         style: TextStyle(
           fontFamily: 'UthmanicHafs',
           fontSize: fontSize,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w700,
         ),
       ),
       maxLines: 1,
@@ -2690,6 +2741,7 @@ class _MushafScreenState extends State<MushafScreen> {
     final blockSpans = <InlineSpan>[];
     final blockHighlights = <({int start, int end, Color color})>[];
     final blockLabels = <({int start, int end, String label, Color color})>[];
+    final blockMaddahs = <({int start, int end, Color color})>[];
     int blockCursor = 0;
     int blockLineCount = 0;
 
@@ -2698,11 +2750,13 @@ class _MushafScreenState extends State<MushafScreen> {
       final fullSpan = TextSpan(children: List<InlineSpan>.from(blockSpans));
       final highlightsCopy = List<({int start, int end, Color color})>.from(blockHighlights);
       final labelsCopy = List<({int start, int end, String label, Color color})>.from(blockLabels);
+      final maddahsCopy = List<({int start, int end, Color color})>.from(blockMaddahs);
       final linesInBlock = blockLineCount;
 
       blockSpans.clear();
       blockHighlights.clear();
       blockLabels.clear();
+      blockMaddahs.clear();
       blockCursor = 0;
       blockLineCount = 0;
 
@@ -2717,10 +2771,11 @@ class _MushafScreenState extends State<MushafScreen> {
                 softWrap: false,
               )
             : null,
-        foregroundPainter: labelsCopy.isNotEmpty
+        foregroundPainter: (labelsCopy.isNotEmpty || maddahsCopy.isNotEmpty)
             ? _InlineTajweedLabelsPainter(
                 textSpan: fullSpan,
                 labels: labelsCopy,
+                liftedMaddahs: maddahsCopy,
                 fontSize: fontSize,
                 textAlign: TextAlign.center,
                 softWrap: false,
@@ -2768,6 +2823,7 @@ class _MushafScreenState extends State<MushafScreen> {
       final lineSpans = <InlineSpan>[];
       final lineHighlights = <({int start, int end, Color color})>[];
       final lineLabels = <({int start, int end, String label, Color color})>[];
+      final lineMaddahs = <({int start, int end, Color color})>[];
       int localCursor = 0;
 
       for (int sIdx = 0; sIdx < line.segments.length; sIdx++) {
@@ -2825,7 +2881,7 @@ class _MushafScreenState extends State<MushafScreen> {
           fontSize: fontSize,
           height: lineHeight,
           color: c.textPrimary,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w700,
         );
 
         final parsedSpans = TajweedParser.spansFromTokens(
@@ -2836,7 +2892,13 @@ class _MushafScreenState extends State<MushafScreen> {
         );
 
         for (final sp in parsedSpans) {
-          final txt = sp.text ?? '';
+          final rawTxt = sp.text ?? '';
+          final txt = _stripAndRecordLiftedMaddahs(
+            rawTxt,
+            localCursor,
+            sp.style?.color ?? c.textPrimary,
+            lineMaddahs,
+          );
           localCursor += txt.length;
           lineSpans.add(TextSpan(
             text: txt,
@@ -2916,6 +2978,9 @@ class _MushafScreenState extends State<MushafScreen> {
       }
       for (final l in lineLabels) {
         blockLabels.add((start: lineOffset + l.start, end: lineOffset + l.end, label: l.label, color: l.color));
+      }
+      for (final m in lineMaddahs) {
+        blockMaddahs.add((start: lineOffset + m.start, end: lineOffset + m.end, color: m.color));
       }
       blockCursor += localCursor;
       blockLineCount++;
@@ -3077,6 +3142,7 @@ class _RoundedAyahHighlightPainter extends CustomPainter {
 class _InlineTajweedLabelsPainter extends CustomPainter {
   final TextSpan textSpan;
   final List<({int start, int end, String label, Color color})> labels;
+  final List<({int start, int end, Color color})> liftedMaddahs;
   final double fontSize;
   final TextAlign textAlign;
   final bool softWrap;
@@ -3084,6 +3150,7 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
   _InlineTajweedLabelsPainter({
     required this.textSpan,
     required this.labels,
+    this.liftedMaddahs = const [],
     required this.fontSize,
     this.textAlign = TextAlign.justify,
     this.softWrap = true,
@@ -3099,6 +3166,29 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
         minWidth: softWrap ? size.width : 0,
         maxWidth: softWrap ? size.width : double.infinity,
       );
+
+    // 1. Paint lifted UthmanicHafs wavy Maddahs (ٓ) cleanly ABOVE Dagger Alifs (ٰ) with visible gap!
+    for (final m in liftedMaddahs) {
+      final boxes = tp.getBoxesForSelection(
+        TextSelection(baseOffset: m.start, extentOffset: m.end),
+      );
+      if (boxes.isEmpty) continue;
+      final b = boxes.first.toRect();
+      if (b.width <= 0 || b.height <= 0) continue;
+      final mp = TextPainter(
+        text: TextSpan(
+          text: '\u0653',
+          style: TextStyle(
+            fontFamily: 'UthmanicHafs',
+            fontSize: fontSize * 0.95,
+            fontWeight: FontWeight.w700,
+            color: m.color,
+          ),
+        ),
+        textDirection: TextDirection.rtl,
+      )..layout();
+      mp.paint(canvas, Offset(b.center.dx - mp.width * 0.5, b.top - fontSize * 0.42));
+    }
 
     final labelFontSize = (fontSize * 0.34).clamp(7.0, 10.5);
     final placedRects = <Rect>[];
@@ -3141,5 +3231,5 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _InlineTajweedLabelsPainter old) =>
-      old.labels != labels || old.fontSize != fontSize || old.textSpan != textSpan;
+      old.labels != labels || old.liftedMaddahs != liftedMaddahs || old.fontSize != fontSize || old.textSpan != textSpan;
 }

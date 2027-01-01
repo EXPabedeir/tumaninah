@@ -179,7 +179,7 @@ class SettingsScreen extends StatelessWidget {
                               style: TextStyle(
                                 fontFamily: 'UthmanicHafs',
                                 fontSize: 22,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w700,
                                 height: 1.6,
                                 color: c.textPrimary,
                               ),
@@ -434,7 +434,7 @@ class SettingsScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(ar ? 'طمأنينة • الإصدار ١.٤.٢' : 'Tuma’ninah v1.4.2', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          Text(ar ? 'طمأنينة • الإصدار ١.٤.٣' : 'Tuma’ninah v1.4.3', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
                           Text(ar ? 'المصحف والأذكار Offline ✓' : '100% Offline Ready ✓', style: TextStyle(fontSize: 11.5, color: c.success, fontWeight: FontWeight.w600)),
                         ],
                       ),

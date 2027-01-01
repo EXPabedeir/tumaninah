@@ -225,6 +225,7 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
     ];
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           Positioned.fill(

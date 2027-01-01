@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/quran_models.dart';
 import '../services/mutashabihat_service.dart';
+import '../services/quran_repository.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../utils/tajweed_parser.dart';
@@ -181,6 +182,248 @@ Future<void> showMutashabihatDialog({
             ],
           ),
         ),
+      ),
+    ),
+  );
+}
+
+/// Shows a refined Notes Tiles bottom sheet listing saved sticky notes for the current page
+/// (or all pages in the Mushaf), with 1-tap Edit & Delete icons — never jumping straight into
+/// the keyboard editor unexpectedly!
+Future<void> showPageNotesSheet({
+  required BuildContext context,
+  required int pageNum,
+  required List<AyahModel> pageAyahs,
+  required AppState state,
+  required void Function(AyahModel ayah) onJumpToAyah,
+}) async {
+  final c = TumaColors.of(context);
+  final ar = state.isAr;
+  bool showAllMushaf = false;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: c.surface,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheetState) => AnimatedBuilder(
+        animation: state,
+        builder: (_, _) {
+          final pageNoted = pageAyahs.where((a) => state.ayahNotes.containsKey(a.globalNumber)).toList();
+          final allNoted = <AyahModel>[];
+          if (showAllMushaf) {
+            for (final globalNum in state.ayahNotes.keys) {
+              final a = QuranRepository.instance.ayahByGlobal(globalNum);
+              if (a != null) allNoted.add(a);
+            }
+            allNoted.sort((a, b) => a.globalNumber.compareTo(b.globalNumber));
+          }
+          final items = showAllMushaf ? allNoted : pageNoted;
+
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 5,
+                      decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(color: c.surfaceGold, borderRadius: BorderRadius.circular(12)),
+                        child: Icon(Icons.sticky_note_2_rounded, color: c.accentGold, size: 20),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              ar ? 'ملاحظاتك المحفوظة 📌' : 'Saved Sticky Notes 📌',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary),
+                            ),
+                            Text(
+                              showAllMushaf
+                                  ? (ar
+                                      ? 'كل المصحف • ${TajweedParser.toArabicDigits(allNoted.length)} ملاحظة'
+                                      : 'All Mushaf • ${allNoted.length} notes')
+                                  : (ar
+                                      ? 'صفحة ${TajweedParser.toArabicDigits(pageNum)} • ${TajweedParser.toArabicDigits(pageNoted.length)} ملاحظة'
+                                      : 'Page $pageNum • ${pageNoted.length} notes'),
+                              style: TextStyle(fontSize: 12, color: c.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => Navigator.pop(ctx),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: c.surfaceSubtle, shape: BoxShape.circle),
+                          child: Icon(Icons.close_rounded, size: 18, color: c.textPrimary),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  // Scope Toggle: This Page vs All Mushaf Notes
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                        value: false,
+                        label: Text(
+                          ar ? 'هذه الصفحة (${TajweedParser.toArabicDigits(pageNoted.length)})' : 'This Page (${pageNoted.length})',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        label: Text(
+                          ar ? 'كل الملاحظات (${TajweedParser.toArabicDigits(state.ayahNotes.length)})' : 'All Notes (${state.ayahNotes.length})',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                    selected: {showAllMushaf},
+                    onSelectionChanged: (s) => setSheetState(() => showAllMushaf = s.first),
+                  ),
+                  const SizedBox(height: 12),
+                  if (items.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 28),
+                      child: Column(
+                        children: [
+                          Icon(Icons.sticky_note_2_outlined, size: 36, color: c.textSecondary.withValues(alpha: 0.5)),
+                          const SizedBox(height: 8),
+                          Text(
+                            ar ? 'لا توجد ملاحظات في هذه الصفحة بعد' : 'No notes on this page yet',
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c.textSecondary),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (_, idx) {
+                          final a = items[idx];
+                          final noteText = state.ayahNotes[a.globalNumber] ?? '';
+                          final ayahSnippet = TajweedParser.stripTags(a.rawTajweedText).trim();
+                          return InkWell(
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              onJumpToAyah(a);
+                            },
+                            borderRadius: BorderRadius.circular(18),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: c.canvas,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: c.accentGold.withValues(alpha: 0.4)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: c.surfaceGold,
+                                          borderRadius: BorderRadius.circular(999),
+                                        ),
+                                        child: Text(
+                                          ar
+                                              ? '📌 ${TajweedParser.cleanArabicTitle(a.surahNameAr)} • آية ${TajweedParser.toArabicDigits(a.numberInSurah)}'
+                                              : '📌 ${a.surahNameEn} • Ayah ${a.numberInSurah}',
+                                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.primary),
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      IconButton(
+                                        tooltip: ar ? 'تعديل الملاحظة' : 'Edit note',
+                                        visualDensity: VisualDensity.compact,
+                                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                                        padding: EdgeInsets.zero,
+                                        onPressed: () {
+                                          showStickyNoteDialog(context: context, ayah: a, state: state);
+                                        },
+                                        icon: Icon(Icons.edit_rounded, size: 18, color: c.primary),
+                                      ),
+                                      IconButton(
+                                        tooltip: ar ? 'حذف الملاحظة' : 'Delete note',
+                                        visualDensity: VisualDensity.compact,
+                                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                                        padding: EdgeInsets.zero,
+                                        onPressed: () {
+                                          state.setAyahNote(a.globalNumber, null);
+                                          TumaToast.show(
+                                            context,
+                                            ar ? 'تم حذف الملاحظة' : 'Note deleted',
+                                            icon: Icons.delete_outline_rounded,
+                                          );
+                                        },
+                                        icon: Icon(Icons.delete_outline_rounded, size: 18, color: c.danger),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    ayahSnippet,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textDirection: TextDirection.rtl,
+                                    style: TextStyle(
+                                      fontFamily: 'UthmanicHafs',
+                                      fontSize: 15,
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                                    decoration: BoxDecoration(
+                                      color: c.surface,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: c.borderSubtle),
+                                    ),
+                                    child: Text(
+                                      noteText,
+                                      style: TextStyle(fontSize: 13.5, color: c.textPrimary, height: 1.45, fontWeight: FontWeight.w500),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     ),
   );
