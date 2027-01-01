@@ -14,6 +14,7 @@ import '../services/quran_repository.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../utils/tajweed_parser.dart';
+import '../widgets/islamic_mushaf_frame.dart';
 import '../widgets/mushaf_study_sheets.dart';
 import '../widgets/reciter_picker_sheet.dart';
 import '../widgets/tuma_motion.dart';
@@ -1762,17 +1763,9 @@ class _MushafScreenState extends State<MushafScreen> {
               InkWell(
                 onTap: () => _onTapAyah(a),
                 borderRadius: BorderRadius.circular(18),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: isAct ? (_isRepeatPause ? c.surfaceGold : c.surfaceEmerald) : c.surface,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: isAct ? c.accentGold : c.borderSubtle,
-                      width: isAct ? 2.2 : 1,
-                    ),
-                  ),
+                child: IslamicAyahCardFrame(
+                  isActive: isAct,
+                  isRepeatPause: _isRepeatPause,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -1837,8 +1830,10 @@ class _MushafScreenState extends State<MushafScreen> {
         // Portrait: fit all 15 lines inside one screen height (zero scroll).
         // Landscape: fit to FULL screen width with big crisp text + smooth vertical scroll!
         final fitVerticalToScreen = useExact15Line && !isLandscape;
+        final isOpeningSpread = pageNum == 1 || pageNum == 2;
         final frameMaxWidth = isLandscape ? math.min(constraints.maxWidth - 20, 920.0) : 660.0;
-        final contentWidth = math.max(220.0, math.min(constraints.maxWidth - (isLandscape ? 48 : 36), frameMaxWidth - 24)).toDouble();
+        final horizontalFrameInset = isOpeningSpread ? 48.0 : 30.0;
+        final contentWidth = math.max(200.0, math.min(constraints.maxWidth - (isLandscape ? 48 : 16) - horizontalFrameInset, frameMaxWidth - horizontalFrameInset)).toDouble();
         final contentHeight = math.max(220.0, usableHeight - 76.0);
         final lineCount = math.max(11, pageLines.length);
         final showWritten = widget.state.tajweedMode != TajweedDisplayMode.coloredOnly;
@@ -1873,32 +1868,14 @@ class _MushafScreenState extends State<MushafScreen> {
                   builder: (frameCtx, frameConstraints) {
                     return Stack(
                       children: [
-                        // Outer Ornamental Printed Mushaf Frame (full screen edge-to-edge!)
-                        Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: c.surface,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: c.accentGold.withValues(alpha: 0.65), width: 1.5),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.04),
-                                blurRadius: 16,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.fromLTRB(8, 7, 8, 6),
-                            decoration: BoxDecoration(
-                              color: c.canvas,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: c.accentGold.withValues(alpha: 0.32), width: 0.9),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
+                        // Authentic Vector Islamic Illuminated Frame (Rich Opening Spread for Pages 1-2,
+                        // Refined Geometric Chain Border for Pages 3..604!)
+                        IslamicMushafPageFrame(
+                          isOpeningSpread: isOpeningSpread,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
                                 // Single Compact Top Row: Surah Name ↔ (Hizb / Mutashabihat / Notes Pill) ↔ Juz & Hizb!
                                 if (firstAyah != null)
                                   Padding(
@@ -2128,7 +2105,6 @@ class _MushafScreenState extends State<MushafScreen> {
                               ],
                             ),
                           ),
-                        ),
 
                         // Persistent Freehand Ink / Highlighter Overlay Layer
                         if (savedStrokes.isNotEmpty || _penMode)
@@ -2726,30 +2702,20 @@ class _MushafScreenState extends State<MushafScreen> {
 
   Widget _surahOrnamentBanner(TumaColors c, AyahModel a, {bool compact = false}) {
     return Padding(
-      padding: EdgeInsets.only(top: compact ? 4 : 10, bottom: compact ? 6 : 16),
+      padding: EdgeInsets.only(top: compact ? 4 : 10, bottom: compact ? 6 : 14),
       child: Column(
         children: [
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.symmetric(vertical: compact ? 5 : 8, horizontal: 16),
-            decoration: BoxDecoration(
-              color: c.surfaceGold,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: c.accentGold.withValues(alpha: 0.75), width: 1.1),
-            ),
-            child: Text(
-              '❖   ${TajweedParser.cleanArabicTitle(a.surahNameAr)}   ❖',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: compact ? 17 : 20, fontWeight: FontWeight.bold, color: c.accentGold),
-            ),
+          IslamicSurahCartouche(
+            title: TajweedParser.cleanArabicTitle(a.surahNameAr),
+            compact: compact,
           ),
           if (a.surahNumber != 1 && a.surahNumber != 9)
             Padding(
-              padding: EdgeInsets.only(top: compact ? 6 : 14, bottom: compact ? 2 : 6),
+              padding: EdgeInsets.only(top: compact ? 6 : 12, bottom: compact ? 2 : 4),
               child: Text(
                 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: compact ? 18 : 21, fontWeight: FontWeight.normal, color: c.primary, height: 1.4),
+                style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: compact ? 18 : 21, fontWeight: FontWeight.w600, color: c.primary, height: 1.4),
               ),
             ),
         ],
