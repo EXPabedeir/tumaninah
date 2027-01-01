@@ -27,7 +27,8 @@ class IslamicMushafPageFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TumaColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final inset = isOpeningSpread ? 25.0 : 17.5;
+    final hInset = isOpeningSpread ? 29.0 : 23.5;
+    final vInset = isOpeningSpread ? 26.0 : 20.0;
 
     return RepaintBoundary(
       child: CustomPaint(
@@ -35,7 +36,7 @@ class IslamicMushafPageFrame extends StatelessWidget {
             ? _OpeningIlluminationPainter(colors: c, isDark: isDark)
             : _StandardPageBorderPainter(colors: c, isDark: isDark),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(inset, inset * 0.92, inset, inset * 0.82),
+          padding: EdgeInsets.fromLTRB(hInset, vInset * 0.9, hInset, vInset * 0.78),
           child: child,
         ),
       ),

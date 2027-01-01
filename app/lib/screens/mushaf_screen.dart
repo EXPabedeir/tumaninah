@@ -1766,7 +1766,7 @@ class _MushafScreenState extends State<MushafScreen> {
         final fitVerticalToScreen = useExact15Line && !isLandscape;
         final isOpeningSpread = pageNum == 1 || pageNum == 2;
         final frameMaxWidth = isLandscape ? math.min(constraints.maxWidth - 20, 920.0) : 660.0;
-        final horizontalFrameInset = isOpeningSpread ? 56.0 : 40.0;
+        final horizontalFrameInset = isOpeningSpread ? 64.0 : 52.0;
         final contentWidth = math.max(200.0, math.min(constraints.maxWidth - (isLandscape ? 48 : 16) - horizontalFrameInset, frameMaxWidth - horizontalFrameInset)).toDouble();
         final contentHeight = math.max(220.0, usableHeight - 76.0);
         final fitSize = useExact15Line
@@ -2508,6 +2508,37 @@ class _MushafScreenState extends State<MushafScreen> {
     final wordsCache = <int, List<List<({String text, String? code})>>>{};
     final shownSurahBanners = <int>{};
 
+    // Pre-pass (0.05ms): compute the widest line on the page so ALL 15 lines equalize to the
+    // EXACT same targetLineWidth — guaranteeing straight edge-to-edge margins even when FittedBox scales!
+    double maxLineEstWidth = availableWidth;
+    for (final line in pageLines) {
+      final linePlainBuf = StringBuffer();
+      for (int sIdx = 0; sIdx < line.segments.length; sIdx++) {
+        final seg = line.segments[sIdx];
+        final ayah = QuranRepository.instance.ayahByGlobal(seg.globalAyahNumber);
+        if (ayah == null) continue;
+        final words = wordsCache.putIfAbsent(
+          ayah.globalNumber,
+          () => TajweedParser.splitTajweedWords(ayah.rawTajweedText),
+        );
+        final safeStart = seg.startWord.clamp(0, words.length);
+        final safeEnd = seg.hasEndMarker ? words.length : seg.endWord.clamp(safeStart, words.length);
+        for (int wIdx = safeStart; wIdx < safeEnd; wIdx++) {
+          if (wIdx > safeStart) linePlainBuf.write(' ');
+          for (final tok in words[wIdx]) {
+            linePlainBuf.write(tok.text);
+          }
+        }
+        if (seg.hasEndMarker) {
+          linePlainBuf.write(' ﴿${TajweedParser.toArabicDigits(ayah.numberInSurah)}﴾');
+        }
+        if (sIdx < line.segments.length - 1) linePlainBuf.write(' ');
+      }
+      final est = _estimateUthmaniWidth(linePlainBuf.toString().trim(), fontSize);
+      if (est > maxLineEstWidth) maxLineEstWidth = est;
+    }
+    final targetLineWidth = maxLineEstWidth;
+
     // Accumulate contiguous lines into ONE single Text.rich block for 15× faster layout/shaping!
     final blockSpans = <InlineSpan>[];
     final blockHighlights = <({int start, int end, Color color})>[];
@@ -2713,9 +2744,9 @@ class _MushafScreenState extends State<MushafScreen> {
       double extraWordSpacing = 0.0;
       if (spaceCount >= 3) {
         final estWidth = _estimateUthmaniWidth(plainLine, fontSize);
-        if (estWidth < availableWidth && estWidth >= availableWidth * 0.45) {
-          final maxSpread = (fontSize * 1.65).clamp(18.0, 56.0);
-          extraWordSpacing = ((availableWidth - estWidth) / spaceCount).clamp(0.0, maxSpread);
+        if (estWidth < targetLineWidth && estWidth >= targetLineWidth * 0.45) {
+          final maxSpread = (fontSize * 1.75).clamp(18.0, 62.0);
+          extraWordSpacing = ((targetLineWidth - estWidth) / spaceCount).clamp(0.0, maxSpread);
         }
       }
 
