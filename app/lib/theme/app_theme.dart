@@ -69,12 +69,12 @@ class TumaColors {
     success: Color(0xFF1F7A53),
     warning: Color(0xFFC58B2B),
     danger: Color(0xFFC44536),
-    tajweedIdgham: Color(0xFF1F7A53),
-    tajweedIkhfa: Color(0xFF2B6CB0),
-    tajweedIqlab: Color(0xFFB78A3E),
-    tajweedQalqalah: Color(0xFFC44536),
-    tajweedMadd: Color(0xFF8B3A62),
-    tajweedSilent: Color(0xFF99A39E),
+    tajweedIdgham: Color(0xFF0E8A4D),
+    tajweedIkhfa: Color(0xFF1565C0),
+    tajweedIqlab: Color(0xFFD97706),
+    tajweedQalqalah: Color(0xFFD32F2F),
+    tajweedMadd: Color(0xFF9C2763),
+    tajweedSilent: Color(0xFF8C9691),
   );
 
   static const dark = TumaColors(
@@ -94,12 +94,12 @@ class TumaColors {
     success: Color(0xFF4AC28B),
     warning: Color(0xFFE2AA4B),
     danger: Color(0xFFE06B5D),
-    tajweedIdgham: Color(0xFF4AC28B),
-    tajweedIkhfa: Color(0xFF63B3ED),
-    tajweedIqlab: Color(0xFFE8CFA0),
-    tajweedQalqalah: Color(0xFFFC8181),
-    tajweedMadd: Color(0xFFD689B0),
-    tajweedSilent: Color(0xFF6E7B75),
+    tajweedIdgham: Color(0xFF34D399),
+    tajweedIkhfa: Color(0xFF60A5FA),
+    tajweedIqlab: Color(0xFFFBBF24),
+    tajweedQalqalah: Color(0xFFF87171),
+    tajweedMadd: Color(0xFFF472B6),
+    tajweedSilent: Color(0xFF75827C),
   );
 
   static TumaColors of(BuildContext context) {
