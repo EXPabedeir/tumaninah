@@ -179,6 +179,25 @@ class MainActivity : FlutterActivity() {
                             result.error("INSTALL_FAILED", e.message, null)
                         }
                     }
+                    "shareText" -> {
+                        val text = call.argument<String>("text") ?: ""
+                        val subject = call.argument<String>("subject") ?: "طمأنينة"
+                        val chooserTitle = call.argument<String>("chooserTitle") ?: subject
+                        try {
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, subject)
+                                putExtra(Intent.EXTRA_TEXT, text)
+                            }
+                            val chooser = Intent.createChooser(sendIntent, chooserTitle).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(chooser)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }

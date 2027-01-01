@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/share_service.dart';
 import '../services/update_service.dart';
 import '../services/widget_sync_service.dart';
 import '../state/app_state.dart';
@@ -179,6 +180,86 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
+              // Share App Download Link (GitHub Releases)
+              _card(
+                c,
+                title: ar ? 'شارك التطبيق (صدقة جارية)' : 'Share App (Download Link)',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      ar
+                          ? 'الدالّ على الخير كفاعله — شارك رابط تحميل أحدث نسخة من «طمأنينة» مباشرة مع أهلك وأصدقائك:'
+                          : 'Share the direct GitHub download link for the latest version of Tuma’ninah with family and friends:',
+                      style: TextStyle(fontSize: 12.5, color: c.textSecondary, height: 1.45),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: c.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: c.borderSubtle),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.link_rounded, size: 16, color: c.primary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              ShareService.downloadUrl,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(fontSize: 11.5, color: c.textSecondary, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: c.primary,
+                              foregroundColor: c.textOnPrimary,
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            onPressed: () => ShareService.shareApp(context, isAr: ar),
+                            icon: const Icon(Icons.share_rounded, size: 17),
+                            label: Text(
+                              ar ? 'مشاركة رابط التحميل' : 'Share Download Link',
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 2,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                              side: BorderSide(color: c.primary.withValues(alpha: 0.4)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            onPressed: () => ShareService.copyDownloadLink(context, isAr: ar),
+                            icon: Icon(Icons.copy_rounded, size: 16, color: c.primary),
+                            label: Text(
+                              ar ? 'نسخ الرابط' : 'Copy Link',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.primary),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
               // Quran Text Verification, Reciters Attribution & Open-Source Rights
               _card(
                 c,
@@ -241,7 +322,7 @@ class SettingsScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(ar ? 'طمأنينة • الإصدار ١.٠' : 'Tuma’ninah v1.0', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          Text(ar ? 'طمأنينة • الإصدار ١.٣.٠' : 'Tuma’ninah v1.3.0', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
                           Text(ar ? 'المصحف والأذكار Offline ✓' : '100% Offline Ready ✓', style: TextStyle(fontSize: 11.5, color: c.success, fontWeight: FontWeight.w600)),
                         ],
                       ),

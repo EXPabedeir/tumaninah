@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/quran_repository.dart';
+import '../services/share_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../utils/tajweed_parser.dart';
@@ -336,14 +337,38 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: c.borderSubtle),
-                    ),
-                    child: const TumaLogo(size: 34),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Tooltip(
+                        message: ar ? 'مشاركة رابط التحميل' : 'Share Download Link',
+                        child: InkWell(
+                          onTap: () => ShareService.shareApp(context, isAr: ar),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: c.surface,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: c.borderSubtle),
+                            ),
+                            child: Icon(Icons.share_rounded, size: 20, color: c.primary),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: c.borderSubtle),
+                        ),
+                        child: const TumaLogo(size: 34),
+                      ),
+                    ],
                   ),
                 ],
               ),
