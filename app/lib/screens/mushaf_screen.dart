@@ -2478,7 +2478,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
       widgets.add(
         Padding(
-          padding: EdgeInsets.only(top: tajweedLabels.isNotEmpty ? 10.0 : 0.0),
+          padding: EdgeInsets.only(top: tajweedLabels.isNotEmpty ? 16.0 : 0.0),
           child: _applyFontHeightStretch(
             CustomPaint(
               painter: highlightRanges.isNotEmpty
@@ -2682,7 +2682,7 @@ class _MushafScreenState extends State<MushafScreen> {
       final fitted = SizedBox(
         width: availableWidth,
         child: Padding(
-          padding: EdgeInsets.only(top: labelsCopy.isNotEmpty ? 10.0 : 0.0),
+          padding: EdgeInsets.only(top: labelsCopy.isNotEmpty ? 16.0 : 0.0),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.center,
@@ -3071,8 +3071,9 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
       )..layout();
 
       final dx = (b.center.dx - labelPainter.width * 0.5).clamp(0.0, math.max(0.0, size.width - labelPainter.width)).toDouble();
-      // Lift micro Tajweed & Mutashabihat labels cleanly ABOVE tall Arabic harakat/tashkeel!
-      final dy = b.top - labelPainter.height * 1.25;
+      // Lift micro Tajweed & Mutashabihat labels cleanly ABOVE tall UthmanicHafs waqf signs (ج / صلى / قلى) & harakat!
+      final waqfClearance = (fontSize * 0.30).clamp(5.5, 12.0);
+      final dy = b.top - labelPainter.height - waqfClearance;
       final candidate = Rect.fromLTWH(dx - 2, dy - 1, labelPainter.width + 4, labelPainter.height + 2);
 
       // Avoid overlapping adjacent micro-labels on the same line
