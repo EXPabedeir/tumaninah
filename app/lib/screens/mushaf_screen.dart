@@ -1018,95 +1018,93 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             ),
 
-            // Floating Minimal Top Pill Bar (Guaranteed Zero-Overlap Spacious Row!)
+            // Slim Top Floating Bar — sits 100% INSIDE the Mushaf's top 34px header zone!
+            // Never touches Line 1 and cleanly replaces the internal micro-header when toggled!
             Positioned(
-              top: 8,
-              left: 12,
-              right: 12,
+              top: 20,
+              left: 24,
+              right: 24,
               child: IgnorePointer(
                 ignoring: !_showChrome,
                 child: AnimatedOpacity(
                   opacity: _showChrome ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 220),
-                  child: Row(
-                    children: [
-                      // Index Pill (Start)
-                      InkWell(
-                        onTap: _openSurahPicker,
-                        borderRadius: BorderRadius.circular(999),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: c.surface.withValues(alpha: 0.96),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: c.borderSubtle),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.format_list_bulleted_rounded, size: 17, color: c.primary),
-                              const SizedBox(width: 4),
-                              Text(
-                                ar ? 'الفهرس' : 'Index',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Center Surah & Page Pill (Expanded -> Mathematically impossible to overlap!)
-                      Expanded(
-                        child: Center(
-                          child: InkWell(
-                            onTap: _openSurahPicker,
-                            borderRadius: BorderRadius.circular(999),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: c.surface.withValues(alpha: 0.96),
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(color: c.borderSubtle),
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    firstAyah != null
-                                        ? (ar ? TajweedParser.cleanArabicTitle(firstAyah.surahNameAr) : firstAyah.surahNameEn)
-                                        : (ar ? 'المصحف' : 'Mushaf'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary),
-                                  ),
-                                  Text(
-                                    firstAyah != null
-                                        ? (ar
-                                            ? 'ص ${TajweedParser.toArabicDigits(_currentPage)} • جزء ${TajweedParser.toArabicDigits(firstAyah.juz)}'
-                                            : 'Page $_currentPage • Juz ${firstAyah.juz}')
-                                        : '',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 10, color: c.textSecondary),
-                                  ),
-                                ],
+                  duration: const Duration(milliseconds: 180),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 620),
+                      child: SizedBox(
+                        height: 34,
+                        child: Row(
+                          children: [
+                            // Index Pill (Start)
+                            InkWell(
+                              onTap: _openSurahPicker,
+                              borderRadius: BorderRadius.circular(999),
+                              child: Container(
+                                height: 34,
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                decoration: BoxDecoration(
+                                  color: c.surface.withValues(alpha: 0.96),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: c.borderSubtle),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.format_list_bulleted_rounded, size: 15, color: c.primary),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      ar ? 'الفهرس' : 'Index',
+                                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
+                            const SizedBox(width: 6),
+                            // Center Single-Line Surah & Page Pill (never clips or touches Line 1!)
+                            Expanded(
+                              child: Center(
+                                child: InkWell(
+                                  onTap: _openSurahPicker,
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    height: 34,
+                                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: c.surface.withValues(alpha: 0.96),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(color: c.borderSubtle),
+                                    ),
+                                    child: Text(
+                                      firstAyah != null
+                                          ? (ar
+                                              ? '${TajweedParser.cleanArabicTitle(firstAyah.surahNameAr)} • ص ${TajweedParser.toArabicDigits(_currentPage)}'
+                                              : '${firstAyah.surahNameEn} • p. $_currentPage')
+                                          : (ar ? 'المصحف' : 'Mushaf'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _circleBtn(
+                              c,
+                              isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                              () => widget.state.toggleBookmark(_currentPage),
+                              iconColor: isBookmarked ? c.accentGold : c.textPrimary,
+                              size: 34,
+                            ),
+                            const SizedBox(width: 5),
+                            _circleBtn(c, Icons.tune_rounded, _openQuickSettings, size: 34),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      // Only 2 crisp buttons on End (Bookmark + Settings) so the top bar stays airy!
-                      _circleBtn(
-                        c,
-                        isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                        () => widget.state.toggleBookmark(_currentPage),
-                        iconColor: isBookmarked ? c.accentGold : c.textPrimary,
-                        size: 38,
-                      ),
-                      const SizedBox(width: 6),
-                      _circleBtn(c, Icons.tune_rounded, _openQuickSettings, size: 38),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -1481,116 +1479,13 @@ class _MushafScreenState extends State<MushafScreen> {
                 ),
               ),
 
-            // Whisper-quiet compact Audio/Repeat Pill (glides smoothly in sync with the Liquid Glass Dock!)
-            if (_isPlaying && _showChrome)
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 340),
-                curve: Curves.easeOutCubic,
-                bottom: _dockCollapsed ? 76 : 88,
-                left: 16,
-                right: 16,
-                child: AnimatedAlign(
-                  duration: const Duration(milliseconds: 340),
-                  curve: Curves.easeOutCubic,
-                  alignment: _dockCollapsed ? AlignmentDirectional.bottomEnd : Alignment.bottomCenter,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: (_isRepeatPause ? c.surfaceGold : c.surface).withValues(alpha: 0.88),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: (_isRepeatPause ? c.accentGold : c.primary).withValues(alpha: 0.4),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              _isRepeatPause ? Icons.mic_rounded : Icons.volume_up_rounded,
-                              size: 13,
-                              color: _isRepeatPause ? c.accentGold : c.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              widget.state.repeatCount == 0
-                                  ? (ar ? 'جاري التلاوة' : 'Reciting')
-                                  : (_isRepeatPause
-                                      ? (ar
-                                          ? 'ردّد الآية • ${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
-                                          : 'Repeat • $_currentRepeatStep/${widget.state.repeatCount}')
-                                      : (ar
-                                          ? '${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
-                                          : '$_currentRepeatStep/${widget.state.repeatCount}')),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: _isRepeatPause ? c.accentGold : c.primary,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              // Quick Live Speed Tap Chip (cycles 1.0x -> 0.75x -> 0.50x -> 0.25x, never > 1.0x!)
-                              InkWell(
-                                borderRadius: BorderRadius.circular(999),
-                                onTap: () async {
-                                  const speeds = [1.0, 0.75, 0.50, 0.25];
-                                  final curIdx = speeds.indexWhere((s) => (s - widget.state.playbackSpeed).abs() < 0.01);
-                                  final nextSpd = speeds[(curIdx + 1) % speeds.length];
-                                  widget.state.setPlaybackSpeed(nextSpd);
-                                  await _audioPlayer.setPlaybackRate(nextSpd);
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: c.surfaceEmerald,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    '${widget.state.playbackSpeed}×',
-                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.primary),
-                                  ),
-                                ),
-                              ),
-                            if (_isRepeatPause) ...[
-                              const SizedBox(width: 8),
-                              SizedBox(
-                                width: 42,
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(99),
-                                  child: TweenAnimationBuilder<double>(
-                                    key: ValueKey('cd_${_activeAyahGlobal}_$_currentRepeatStep'),
-                                    tween: Tween(begin: 1.0, end: 0.0),
-                                    duration: const Duration(seconds: 4),
-                                    builder: (_, val, _) => LinearProgressIndicator(
-                                      value: val,
-                                      minHeight: 3,
-                                      backgroundColor: c.surfaceSubtle,
-                                      color: c.accentGold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
             // Floating Liquid Glass Expanded Dock — SLIM (38px) & FULL-WIDTH to align 1:1 with the footer strip!
             // Never touches line 15 of the Quran!
             if (!_penMode && _selectedAyah == null && !_dockCollapsed)
             Positioned(
-              bottom: 13,
-              left: 18,
-              right: 18,
+              bottom: 18,
+              left: 24,
+              right: 24,
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 620),
@@ -1825,7 +1720,7 @@ class _MushafScreenState extends State<MushafScreen> {
         final fitVerticalToScreen = useExact15Line && !isLandscape;
         final isOpeningSpread = pageNum == 1 || pageNum == 2;
         final frameMaxWidth = isLandscape ? math.min(constraints.maxWidth - 20, 920.0) : 660.0;
-        final horizontalFrameInset = isOpeningSpread ? 48.0 : 30.0;
+        final horizontalFrameInset = isOpeningSpread ? 56.0 : 40.0;
         final contentWidth = math.max(200.0, math.min(constraints.maxWidth - (isLandscape ? 48 : 16) - horizontalFrameInset, frameMaxWidth - horizontalFrameInset)).toDouble();
         final contentHeight = math.max(220.0, usableHeight - 76.0);
         final lineCount = math.max(11, pageLines.length);
@@ -1869,12 +1764,17 @@ class _MushafScreenState extends State<MushafScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                                // Single Compact Top Row: Surah Name ↔ (Hizb / Mutashabihat / Notes Pill) ↔ Juz & Hizb!
+                                // Fixed 34px Top Header Zone: fades cleanly when Top Floating Bar opens (zero clash!)
                                 if (firstAyah != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 4, left: 4, right: 4),
-                                    child: Row(
-                                      children: [
+                                  SizedBox(
+                                    height: 34,
+                                    child: AnimatedOpacity(
+                                      opacity: _showChrome ? 0.0 : 1.0,
+                                      duration: const Duration(milliseconds: 160),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                                        child: Row(
+                                          children: [
                                         Text(
                                           ar
                                               ? TajweedParser.cleanArabicTitle(firstAyah.surahNameAr)
@@ -1979,6 +1879,8 @@ class _MushafScreenState extends State<MushafScreen> {
                                         ),
                                       ],
                                     ),
+                                      ),
+                                    ),
                                   ),
 
                                 if (fitVerticalToScreen)
@@ -2053,18 +1955,83 @@ class _MushafScreenState extends State<MushafScreen> {
                                             ),
                                           ),
                                         ),
-                                        // Center: Ornamental Page Medallion
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: c.surfaceGold,
-                                            borderRadius: BorderRadius.circular(999),
-                                            border: Border.all(color: c.accentGold.withValues(alpha: 0.5)),
-                                          ),
-                                          child: Text(
-                                            '❖  ${TajweedParser.toArabicDigits(pageNum)}  ❖',
-                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold),
-                                          ),
+                                        // Center: Morphs cleanly between Page Medallion and Live Playing/Speed Pill (ZERO overlap on Quran!)
+                                        AnimatedSwitcher(
+                                          duration: const Duration(milliseconds: 220),
+                                          child: _isPlaying
+                                              ? Container(
+                                                  key: const ValueKey('playing_footer_pill'),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                                  decoration: BoxDecoration(
+                                                    color: _isRepeatPause ? c.surfaceGold : c.surfaceEmerald,
+                                                    borderRadius: BorderRadius.circular(999),
+                                                    border: Border.all(
+                                                      color: (_isRepeatPause ? c.accentGold : c.primary).withValues(alpha: 0.45),
+                                                    ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        _isRepeatPause ? Icons.mic_rounded : Icons.volume_up_rounded,
+                                                        size: 13,
+                                                        color: _isRepeatPause ? c.accentGold : c.primary,
+                                                      ),
+                                                      const SizedBox(width: 5),
+                                                      Text(
+                                                        widget.state.repeatCount == 0
+                                                            ? (ar ? 'جاري التلاوة' : 'Reciting')
+                                                            : (_isRepeatPause
+                                                                ? (ar
+                                                                    ? 'ردّد • ${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
+                                                                    : 'Repeat $_currentRepeatStep/${widget.state.repeatCount}')
+                                                                : (ar
+                                                                    ? '${TajweedParser.toArabicDigits(_currentRepeatStep)}/${TajweedParser.toArabicDigits(widget.state.repeatCount)}'
+                                                                    : '$_currentRepeatStep/${widget.state.repeatCount}')),
+                                                        style: TextStyle(
+                                                          fontSize: 10.5,
+                                                          fontWeight: FontWeight.bold,
+                                                          color: _isRepeatPause ? c.accentGold : c.primary,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      InkWell(
+                                                        borderRadius: BorderRadius.circular(999),
+                                                        onTap: () async {
+                                                          const speeds = [1.0, 0.75, 0.50, 0.25];
+                                                          final curIdx = speeds.indexWhere((s) => (s - widget.state.playbackSpeed).abs() < 0.01);
+                                                          final nextSpd = speeds[(curIdx + 1) % speeds.length];
+                                                          widget.state.setPlaybackSpeed(nextSpd);
+                                                          await _audioPlayer.setPlaybackRate(nextSpd);
+                                                        },
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                                          decoration: BoxDecoration(
+                                                            color: c.surface,
+                                                            borderRadius: BorderRadius.circular(999),
+                                                          ),
+                                                          child: Text(
+                                                            '${widget.state.playbackSpeed}×',
+                                                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.primary),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                )
+                                              : Container(
+                                                  key: ValueKey('page_medallion_$pageNum'),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                                                  decoration: BoxDecoration(
+                                                    color: c.surfaceGold,
+                                                    borderRadius: BorderRadius.circular(999),
+                                                    border: Border.all(color: c.accentGold.withValues(alpha: 0.5)),
+                                                  ),
+                                                  child: Text(
+                                                    '❖  ${TajweedParser.toArabicDigits(pageNum)}  ❖',
+                                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold),
+                                                  ),
+                                                ),
                                         ),
                                         // End Circle: Quick Tools / Expand Liquid Glass Dock!
                                         InkWell(

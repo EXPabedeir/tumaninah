@@ -26,7 +26,7 @@ class IslamicMushafPageFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TumaColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final inset = isOpeningSpread ? 22.0 : 12.0;
+    final inset = isOpeningSpread ? 25.0 : 17.5;
 
     return RepaintBoundary(
       child: CustomPaint(
@@ -34,7 +34,7 @@ class IslamicMushafPageFrame extends StatelessWidget {
             ? _OpeningIlluminationPainter(colors: c, isDark: isDark)
             : _StandardPageBorderPainter(colors: c, isDark: isDark),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(inset, inset, inset, inset * 0.72),
+          padding: EdgeInsets.fromLTRB(inset, inset * 0.92, inset, inset * 0.82),
           child: child,
         ),
       ),
@@ -334,71 +334,87 @@ class _StandardPageBorderPainter extends CustomPainter {
     );
 
     const outer = 2.0;
-    const inner = 9.5;
+    const inner = 14.5;
     const mid = (outer + inner) * 0.5;
 
-    // Subtle tinted ornamental band
+    // Richer tinted ornamental band (12.5px wide — lush Islamic filigree!)
     final bandPath = Path()
       ..fillType = PathFillType.evenOdd
-      ..addRRect(RRect.fromRectAndRadius(Rect.fromLTRB(outer, outer, w - outer, h - outer), const Radius.circular(13)))
+      ..addRRect(RRect.fromRectAndRadius(Rect.fromLTRB(outer, outer, w - outer, h - outer), const Radius.circular(14)))
       ..addRRect(RRect.fromRectAndRadius(Rect.fromLTRB(inner, inner, w - inner, h - inner), const Radius.circular(9)));
     canvas.drawPath(
       bandPath,
-      Paint()..color = emerald.withValues(alpha: isDark ? 0.16 : 0.08),
+      Paint()..color = emerald.withValues(alpha: isDark ? 0.20 : 0.11),
     );
 
-    // Outer emerald-gold rule & inner crisp gold rule
+    // Outer emerald rule + middle hairline + inner double gold rule
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTRB(outer, outer, w - outer, h - outer), const Radius.circular(13)),
+      RRect.fromRectAndRadius(Rect.fromLTRB(outer, outer, w - outer, h - outer), const Radius.circular(14)),
       Paint()
-        ..color = emerald.withValues(alpha: 0.55)
+        ..color = emerald.withValues(alpha: 0.68)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
+        ..strokeWidth = 1.4,
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTRB(inner, inner, w - inner, h - inner), const Radius.circular(9)),
       Paint()
-        ..color = gold.withValues(alpha: 0.78)
+        ..color = gold.withValues(alpha: 0.90)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.95,
+        ..strokeWidth = 1.15,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTRB(inner + 2.2, inner + 2.2, w - inner - 2.2, h - inner - 2.2), const Radius.circular(7.5)),
+      Paint()
+        ..color = emerald.withValues(alpha: 0.30)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.7,
     );
 
-    // Repeating geometric diamond & dot chain along all 4 sides
-    final diamondPaint = Paint()..color = gold.withValues(alpha: 0.72);
-    final dotPaint = Paint()..color = emerald.withValues(alpha: 0.58);
+    // Repeating interlocking geometric diamond & rosette chain along all 4 sides
+    final diamondFill = Paint()..color = gold.withValues(alpha: 0.78);
+    final diamondStroke = Paint()
+      ..color = emerald.withValues(alpha: 0.55)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.7;
+    final dotPaint = Paint()..color = emerald.withValues(alpha: 0.72);
 
-    const step = 12.0;
-    for (double x = inner + 8; x <= w - inner - 8; x += step) {
-      _drawDiamond(canvas, Offset(x, mid), 2.8, 1.8, diamondPaint);
-      _drawDiamond(canvas, Offset(x, h - mid), 2.8, 1.8, diamondPaint);
-      if (x + step * 0.5 <= w - inner - 8) {
-        canvas.drawCircle(Offset(x + step * 0.5, mid), 1.0, dotPaint);
-        canvas.drawCircle(Offset(x + step * 0.5, h - mid), 1.0, dotPaint);
+    const step = 13.0;
+    for (double x = inner + 9; x <= w - inner - 9; x += step) {
+      _drawDiamond(canvas, Offset(x, mid), 4.0, 2.8, diamondFill);
+      _drawDiamond(canvas, Offset(x, mid), 4.0, 2.8, diamondStroke);
+      _drawDiamond(canvas, Offset(x, h - mid), 4.0, 2.8, diamondFill);
+      _drawDiamond(canvas, Offset(x, h - mid), 4.0, 2.8, diamondStroke);
+      if (x + step * 0.5 <= w - inner - 9) {
+        canvas.drawCircle(Offset(x + step * 0.5, mid), 1.4, dotPaint);
+        canvas.drawCircle(Offset(x + step * 0.5, h - mid), 1.4, dotPaint);
       }
     }
-    for (double y = inner + 8; y <= h - inner - 8; y += step) {
-      _drawDiamond(canvas, Offset(mid, y), 1.8, 2.8, diamondPaint);
-      _drawDiamond(canvas, Offset(w - mid, y), 1.8, 2.8, diamondPaint);
-      if (y + step * 0.5 <= h - inner - 8) {
-        canvas.drawCircle(Offset(mid, y + step * 0.5), 1.0, dotPaint);
-        canvas.drawCircle(Offset(w - mid, y + step * 0.5), 1.0, dotPaint);
+    for (double y = inner + 9; y <= h - inner - 9; y += step) {
+      _drawDiamond(canvas, Offset(mid, y), 2.8, 4.0, diamondFill);
+      _drawDiamond(canvas, Offset(mid, y), 2.8, 4.0, diamondStroke);
+      _drawDiamond(canvas, Offset(w - mid, y), 2.8, 4.0, diamondFill);
+      _drawDiamond(canvas, Offset(w - mid, y), 2.8, 4.0, diamondStroke);
+      if (y + step * 0.5 <= h - inner - 9) {
+        canvas.drawCircle(Offset(mid, y + step * 0.5), 1.4, dotPaint);
+        canvas.drawCircle(Offset(w - mid, y + step * 0.5), 1.4, dotPaint);
       }
     }
 
-    // 4 Corner 8-Point Islamic Star Rosettes
+    // 4 Corner Ornate 8-Point Islamic Star Rosettes
     final starFill = Paint()..color = colors.surfaceGold;
     final starStroke = Paint()
-      ..color = emerald.withValues(alpha: 0.75)
+      ..color = emerald.withValues(alpha: 0.82)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.85;
+      ..strokeWidth = 0.95;
     for (final pt in [
-      Offset(mid + 1.5, mid + 1.5),
-      Offset(w - mid - 1.5, mid + 1.5),
-      Offset(mid + 1.5, h - mid - 1.5),
-      Offset(w - mid - 1.5, h - mid - 1.5),
+      Offset(mid + 1.2, mid + 1.2),
+      Offset(w - mid - 1.2, mid + 1.2),
+      Offset(mid + 1.2, h - mid - 1.2),
+      Offset(w - mid - 1.2, h - mid - 1.2),
     ]) {
-      _drawEightPointStar(canvas, pt, 4.8, starFill, starStroke);
-      canvas.drawCircle(pt, 1.2, dotPaint);
+      canvas.drawCircle(pt, 6.6, starFill);
+      _drawEightPointStar(canvas, pt, 6.4, starFill, starStroke);
+      canvas.drawCircle(pt, 1.8, dotPaint);
     }
   }
 
