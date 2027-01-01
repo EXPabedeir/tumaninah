@@ -1894,7 +1894,7 @@ class _MushafScreenState extends State<MushafScreen> {
         final frameMaxWidth = isLandscape ? math.min(constraints.maxWidth - 20, 920.0) : 660.0;
         final horizontalFrameInset = isOpeningSpread ? 64.0 : 52.0;
         final contentWidth = math.max(200.0, math.min(constraints.maxWidth - (isLandscape ? 48 : 16) - horizontalFrameInset, frameMaxWidth - horizontalFrameInset)).toDouble();
-        final contentHeight = math.max(220.0, usableHeight - 56.0);
+        final contentHeight = math.max(220.0, usableHeight - 38.0);
         final fitSize = useExact15Line
             ? (isLandscape
                 // Landscape: size purely by width so every line is BIG & fills edge-to-edge!
@@ -2080,7 +2080,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                                         style: TextStyle(
                                                           fontFamily: 'UthmanicHafs',
                                                           fontSize: 21,
-                                                          fontWeight: FontWeight.w600,
+                                                          fontWeight: FontWeight.w700,
                                                           color: c.primary,
                                                         ),
                                                       ),
@@ -2140,28 +2140,39 @@ class _MushafScreenState extends State<MushafScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.stretch,
                                     children: _buildFullPageContent(c, ayahs, fontSize: fitSize),
                                   ),
-
-                                // Minimal Classic Printed Mushaf Page Medallion (bottom controls float independently!)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Center(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: c.surfaceGold,
-                                        borderRadius: BorderRadius.circular(999),
-                                        border: Border.all(color: c.accentGold.withValues(alpha: 0.5)),
-                                      ),
-                                      child: Text(
-                                        '❖  ${TajweedParser.toArabicDigits(pageNum)}  ❖',
-                                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: c.accentGold),
-                                      ),
-                                    ),
-                                  ),
-                                ),
                               ],
                             ),
                           ),
+
+                        // Classic Printed Mushaf Page Medallion embedded RIGHT ON the bottom ornate border!
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: IgnorePointer(
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                  color: c.surfaceGold,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: c.accentGold, width: 1.15),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: c.canvas.withValues(alpha: 0.9),
+                                      blurRadius: 4,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
+                                ),
+                                child: Text(
+                                  '❖  ${TajweedParser.toArabicDigits(pageNum)}  ❖',
+                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: c.primary),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
 
                         // Persistent Freehand Ink / Highlighter Overlay Layer
                         if (savedStrokes.isNotEmpty || _penMode)
@@ -2403,7 +2414,7 @@ class _MushafScreenState extends State<MushafScreen> {
           fontSize: fontSize,
           height: lineHeight,
           color: c.textPrimary,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         );
 
         final parsed = TajweedParser.parse(
@@ -2511,7 +2522,7 @@ class _MushafScreenState extends State<MushafScreen> {
         style: TextStyle(
           fontFamily: 'UthmanicHafs',
           fontSize: fontSize,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
       ),
       maxLines: 1,
@@ -2613,27 +2624,34 @@ class _MushafScreenState extends State<MushafScreen> {
       blockCursor = 0;
       blockLineCount = 0;
 
-      final richBlock = CustomPaint(
-        painter: highlightsCopy.isNotEmpty
-            ? _RoundedAyahHighlightPainter(
-                textSpan: fullSpan,
-                ranges: highlightsCopy,
-                singleLine: false,
-              )
-            : null,
-        foregroundPainter: labelsCopy.isNotEmpty
-            ? _InlineTajweedLabelsPainter(
-                textSpan: fullSpan,
-                labels: labelsCopy,
-                fontSize: fontSize,
-                singleLine: false,
-              )
-            : null,
-        child: Text.rich(
-          fullSpan,
-          softWrap: false,
-          textAlign: TextAlign.center,
-          textDirection: TextDirection.rtl,
+      // Subtle 7% calligraphic vertical elongation (Matrix4 GPU transform — 0ms overhead!)
+      final richBlock = Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.diagonal3Values(1.0, 1.07, 1.0),
+        child: CustomPaint(
+          painter: highlightsCopy.isNotEmpty
+              ? _RoundedAyahHighlightPainter(
+                  textSpan: fullSpan,
+                  ranges: highlightsCopy,
+                  textAlign: TextAlign.center,
+                  softWrap: false,
+                )
+              : null,
+          foregroundPainter: labelsCopy.isNotEmpty
+              ? _InlineTajweedLabelsPainter(
+                  textSpan: fullSpan,
+                  labels: labelsCopy,
+                  fontSize: fontSize,
+                  textAlign: TextAlign.center,
+                  softWrap: false,
+                )
+              : null,
+          child: Text.rich(
+            fullSpan,
+            softWrap: false,
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.rtl,
+          ),
         ),
       );
 
@@ -2725,7 +2743,7 @@ class _MushafScreenState extends State<MushafScreen> {
           fontSize: fontSize,
           height: lineHeight,
           color: c.textPrimary,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         );
 
         final parsedSpans = TajweedParser.spansFromTokens(
@@ -2905,22 +2923,26 @@ class _MushafScreenState extends State<MushafScreen> {
 class _RoundedAyahHighlightPainter extends CustomPainter {
   final TextSpan textSpan;
   final List<({int start, int end, Color color})> ranges;
-  final bool singleLine;
+  final TextAlign textAlign;
+  final bool softWrap;
 
   _RoundedAyahHighlightPainter({
     required this.textSpan,
     required this.ranges,
-    this.singleLine = false,
+    this.textAlign = TextAlign.justify,
+    this.softWrap = true,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final tp = TextPainter(
       text: textSpan,
-      textAlign: singleLine ? TextAlign.center : TextAlign.justify,
+      textAlign: textAlign,
       textDirection: TextDirection.rtl,
-      maxLines: singleLine ? 1 : null,
-    )..layout(minWidth: singleLine ? 0 : size.width, maxWidth: singleLine ? double.infinity : size.width);
+    )..layout(
+        minWidth: softWrap ? size.width : 0,
+        maxWidth: softWrap ? size.width : double.infinity,
+      );
 
     for (final range in ranges) {
       final boxes = tp.getBoxesForSelection(
@@ -2974,23 +2996,27 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
   final TextSpan textSpan;
   final List<({int start, int end, String label, Color color})> labels;
   final double fontSize;
-  final bool singleLine;
+  final TextAlign textAlign;
+  final bool softWrap;
 
   _InlineTajweedLabelsPainter({
     required this.textSpan,
     required this.labels,
     required this.fontSize,
-    this.singleLine = false,
+    this.textAlign = TextAlign.justify,
+    this.softWrap = true,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final tp = TextPainter(
       text: textSpan,
-      textAlign: singleLine ? TextAlign.center : TextAlign.justify,
+      textAlign: textAlign,
       textDirection: TextDirection.rtl,
-      maxLines: singleLine ? 1 : null,
-    )..layout(minWidth: singleLine ? 0 : size.width, maxWidth: singleLine ? double.infinity : size.width);
+    )..layout(
+        minWidth: softWrap ? size.width : 0,
+        maxWidth: softWrap ? size.width : double.infinity,
+      );
 
     final labelFontSize = (fontSize * 0.34).clamp(7.0, 10.5);
     final placedRects = <Rect>[];
