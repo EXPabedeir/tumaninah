@@ -1899,7 +1899,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                   fontSize: widget.state.fontSize,
                                   height: 1.95,
                                   color: c.textPrimary,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                               TextSpan(
@@ -2471,7 +2471,7 @@ class _MushafScreenState extends State<MushafScreen> {
           fontSize: fontSize,
           height: lineHeight,
           color: c.textPrimary,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
         );
 
         final parsed = TajweedParser.parse(
@@ -2601,7 +2601,7 @@ class _MushafScreenState extends State<MushafScreen> {
         style: TextStyle(
           fontFamily: 'UthmanicHafs',
           fontSize: fontSize,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
         ),
       ),
       maxLines: 1,
@@ -2825,7 +2825,7 @@ class _MushafScreenState extends State<MushafScreen> {
           fontSize: fontSize,
           height: lineHeight,
           color: c.textPrimary,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
         );
 
         final parsedSpans = TajweedParser.spansFromTokens(

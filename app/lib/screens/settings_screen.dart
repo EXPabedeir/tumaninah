@@ -179,7 +179,7 @@ class SettingsScreen extends StatelessWidget {
                               style: TextStyle(
                                 fontFamily: 'UthmanicHafs',
                                 fontSize: 22,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w500,
                                 height: 1.6,
                                 color: c.textPrimary,
                               ),
@@ -402,8 +402,8 @@ class SettingsScreen extends StatelessWidget {
                       icon: Icons.code_rounded,
                       title: ar ? 'الخطوط والترخيص المفتوح' : 'Fonts & Open-Source License',
                       body: ar
-                          ? 'خط مصحف الحرم المكي والمدينة (KFGQPC Uthmanic Script HAFS v18) من مجمع الملك فهد لطباعة المصحف الشريف، مع خط Cairo بترخيص SIL OFL. تطبيق «طمأنينة» مفتوح المصدر برخصة MIT (github.com/EXPabedeir/tumaninah).'
-                          : 'Official King Fahd Complex Uthmanic Hafs v18 font (KFGQPC) & Cairo font (SIL OFL). Tuma’ninah is 100% open-source under the MIT License (github.com/EXPabedeir/tumaninah).',
+                          ? 'خط مصحف الحرم المكي والمدينة (KFGQPC Uthmanic Script HAFS v20) من مجمع الملك فهد لطباعة المصحف الشريف، مع خط Cairo بترخيص SIL OFL. تطبيق «طمأنينة» مفتوح المصدر برخصة MIT (github.com/EXPabedeir/tumaninah).'
+                          : 'Official King Fahd Complex Uthmanic Hafs v20 font (KFGQPC) & Cairo font (SIL OFL). Tuma’ninah is 100% open-source under the MIT License (github.com/EXPabedeir/tumaninah).',
                     ),
                   ],
                 ),
@@ -434,7 +434,7 @@ class SettingsScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(ar ? 'طمأنينة • الإصدار ١.٤.١' : 'Tuma’ninah v1.4.1', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          Text(ar ? 'طمأنينة • الإصدار ١.٤.٢' : 'Tuma’ninah v1.4.2', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
                           Text(ar ? 'المصحف والأذكار Offline ✓' : '100% Offline Ready ✓', style: TextStyle(fontSize: 11.5, color: c.success, fontWeight: FontWeight.w600)),
                         ],
                       ),
