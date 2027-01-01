@@ -742,7 +742,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(color: c.surfaceSubtle, shape: BoxShape.circle),
-                  child: Icon(Icons.chevron_right_rounded, size: 18, color: activeIdx > 0 ? c.primary : c.textTertiary),
+                  child: Icon(Icons.chevron_left_rounded, size: 19, color: activeIdx > 0 ? c.primary : c.textTertiary),
                 ),
               ),
               const SizedBox(width: 8),
@@ -767,7 +767,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(color: c.surfaceSubtle, shape: BoxShape.circle),
-                  child: Icon(Icons.chevron_left_rounded, size: 18, color: activeIdx < items.length - 1 ? c.primary : c.textTertiary),
+                  child: Icon(Icons.chevron_right_rounded, size: 19, color: activeIdx < items.length - 1 ? c.primary : c.textTertiary),
                 ),
               ),
             ],
@@ -892,46 +892,43 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
             ),
           ),
 
-          // Next-Up Auto-Advance Preview + Reset
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(color: c.canvas, borderRadius: BorderRadius.circular(14)),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    nextItem != null
-                        ? (ar ? 'التالي تلقائياً: ${nextItem.textAr} (${TajweedParser.toArabicDigits(nextItem.targetCount)})' : 'Up next: ${nextItem.textEn} (${nextItem.targetCount})')
-                        : (ar ? 'آخر ذكر في القائمة • انقر للإتمام ✨' : 'Final Dhikr in list • Tap to finish ✨'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary),
-                  ),
+          // Clean, Minimal Reset Pill (zero truncated "Next" text!)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.primary,
+                  side: BorderSide(color: c.borderStrong),
+                  backgroundColor: c.canvas,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (current.isCustom)
-                      IconButton(
-                        tooltip: ar ? 'حذف هذا الذكر' : 'Delete Dhikr',
-                        onPressed: () {
-                          widget.state.deleteCustomDhikr(current.id);
-                          setState(() {
-                            _activeIndex = 0;
-                            _currentCount = 0;
-                          });
-                        },
-                        icon: Icon(Icons.delete_outline_rounded, size: 19, color: c.danger),
-                      ),
-                    TextButton(
-                      onPressed: () => setState(() => _currentCount = 0),
-                      child: Text(ar ? 'تصفير' : 'Reset', style: TextStyle(color: c.primary, fontWeight: FontWeight.bold)),
-                    ),
-                  ],
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _currentCount = 0);
+                },
+                icon: const Icon(Icons.refresh_rounded, size: 17),
+                label: Text(ar ? 'تصفير العداد' : 'Reset Counter', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+              ),
+              if (current.isCustom) ...[
+                const SizedBox(width: 10),
+                IconButton(
+                  tooltip: ar ? 'حذف هذا الذكر' : 'Delete Dhikr',
+                  onPressed: () {
+                    widget.state.deleteCustomDhikr(current.id);
+                    setState(() {
+                      _activeIndex = 0;
+                      _currentCount = 0;
+                    });
+                  },
+                  style: IconButton.styleFrom(
+                    backgroundColor: c.danger.withValues(alpha: 0.1),
+                  ),
+                  icon: Icon(Icons.delete_outline_rounded, size: 19, color: c.danger),
                 ),
               ],
-            ),
+            ],
           ),
         ],
       ),
