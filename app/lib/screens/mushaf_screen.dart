@@ -2390,8 +2390,8 @@ class _MushafScreenState extends State<MushafScreen> {
 
   /// Measures and caches the pixel-exact natural width of a single Uthmani line so
   /// all 15 lines align to 0.5px razor-straight margins AND repeat views hit cache in 0ms!
-  double _measureExactLineWidth(String plain, double fontSize) {
-    final key = '${fontSize.toStringAsFixed(1)}_${plain.hashCode}_${plain.length}';
+  double _measureExactLineWidth(String plain, double fontSize, {double wordSpacing = 0.0}) {
+    final key = '${fontSize.toStringAsFixed(1)}_${wordSpacing.toStringAsFixed(1)}_${plain.hashCode}_${plain.length}';
     final cached = _exactLineWidthCache[key];
     if (cached != null) return cached;
 
@@ -2402,6 +2402,7 @@ class _MushafScreenState extends State<MushafScreen> {
           fontFamily: 'UthmanicHafs',
           fontSize: fontSize,
           fontWeight: FontWeight.w700,
+          wordSpacing: wordSpacing,
         ),
       ),
       maxLines: 1,
@@ -2446,8 +2447,12 @@ class _MushafScreenState extends State<MushafScreen> {
     final wordsCache = <int, List<List<({String text, String? code})>>>{};
     final shownSurahBanners = <int>{};
 
-    // Pre-pass (0.05ms): compute the widest line on the page so ALL 15 lines equalize to the
-    // EXACT same targetLineWidth — guaranteeing straight edge-to-edge margins even when FittedBox scales!
+    // Slightly tighten natural UthmanicHafs inter-word spacing (-9% of fontSize) so
+    // words sit tightly like a printed Madinah Mushaf AND every letter scales bigger!
+    final baseWordSpacing = -(fontSize * 0.09).clamp(1.5, 3.2);
+
+    // Pre-pass (0.05ms): compute the widest line on the page so ALL 15 lines equalize cleanly
+    // without ugly oversized gaps between words!
     double maxLineEstWidth = availableWidth;
     for (final line in pageLines) {
       final linePlainBuf = StringBuffer();
@@ -2472,7 +2477,7 @@ class _MushafScreenState extends State<MushafScreen> {
         }
         if (sIdx < line.segments.length - 1) linePlainBuf.write(' ');
       }
-      final est = _measureExactLineWidth(linePlainBuf.toString().trim(), fontSize);
+      final est = _measureExactLineWidth(linePlainBuf.toString().trim(), fontSize, wordSpacing: baseWordSpacing);
       if (est > maxLineEstWidth) maxLineEstWidth = est;
     }
     final targetLineWidth = maxLineEstWidth;
@@ -2706,18 +2711,20 @@ class _MushafScreenState extends State<MushafScreen> {
       final rawLineSpan = TextSpan(children: lineSpans);
       final plainLine = rawLineSpan.toPlainText().trim();
       final spaceCount = ' '.allMatches(plainLine).length;
-      double extraWordSpacing = 0.0;
+      double effectiveWordSpacing = baseWordSpacing;
       if (spaceCount >= 3) {
-        final realWidth = _measureExactLineWidth(plainLine, fontSize);
-        if (realWidth < targetLineWidth && realWidth >= targetLineWidth * 0.45) {
-          final maxSpread = (fontSize * 1.95).clamp(20.0, 68.0);
-          extraWordSpacing = ((targetLineWidth - realWidth) / spaceCount).clamp(0.0, maxSpread);
+        final realWidth = _measureExactLineWidth(plainLine, fontSize, wordSpacing: baseWordSpacing);
+        if (realWidth < targetLineWidth && realWidth >= targetLineWidth * 0.50) {
+          // Cap spread tightly so word gaps stay natural & calligraphic like a printed Mushaf!
+          final maxSpread = (fontSize * 0.58).clamp(6.0, 16.0);
+          final added = ((targetLineWidth - realWidth) / spaceCount).clamp(0.0, maxSpread);
+          effectiveWordSpacing = baseWordSpacing + added;
         }
       }
 
       blockSpans.add(
-        extraWordSpacing > 0.1
-            ? TextSpan(style: TextStyle(wordSpacing: extraWordSpacing), children: lineSpans)
+        effectiveWordSpacing.abs() > 0.1
+            ? TextSpan(style: TextStyle(wordSpacing: effectiveWordSpacing), children: lineSpans)
             : rawLineSpan,
       );
       for (final h in lineHighlights) {
@@ -2942,8 +2949,9 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
     }
 
     final plainText = textSpan.toPlainText();
+    final lineMetrics = tp.computeLineMetrics();
     final labelFontSize = (fontSize * 0.34).clamp(7.0, 10.5);
-    // Golden +8 proportional lift for KFGQPC UthmanicHafs (exact sweet spot!)
+    // Golden +8 proportional lift for KFGQPC UthmanicHafs
     final goldenLift = (fontSize * 0.30).clamp(6.8, 10.0);
     final placedRects = <Rect>[];
 
@@ -2955,18 +2963,33 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
       final b = boxes.first.toRect();
       if (b.width <= 0 || b.height <= 0) continue;
 
+      // Determine exact line index from computeLineMetrics() so labels NEVER invade the line above!
+      int lineIdx = 0;
+      double bestDist = double.infinity;
+      for (int i = 0; i < lineMetrics.length; i++) {
+        final lm = lineMetrics[i];
+        final lineCenterY = lm.baseline - (lm.ascent * 0.35);
+        final d = (b.center.dy - lineCenterY).abs();
+        if (d < bestDist) {
+          bestDist = d;
+          lineIdx = i;
+        }
+      }
+      final double prevLineFloor = lineIdx > 0
+          ? (lineMetrics[lineIdx - 1].baseline + lineMetrics[lineIdx - 1].descent * 0.55)
+          : -fontSize * 0.25;
+
       final isPinMarker = item.label.contains('📌');
-      // Dynamically detect any tall waqf sign (ۖ صلى / ۗ قلى / ۚ ج / ۘ م / ۙ لا) right on this word
-      // so we lift & subtly shrink ONLY that label — zero collision with waqf signs anywhere!
+      // Dynamically detect tall waqf signs (ۖ صلى / ۗ قلى / ۚ ج / ۘ م / ۙ لا) or tall Maddah/Shaddah
       final winStart = math.max(0, item.start - 1);
       final winEnd = math.min(plainText.length, item.end + 4);
-      final hasNearbyWaqf = !isPinMarker &&
-          winEnd > winStart &&
-          _waqfSignRe.hasMatch(plainText.substring(winStart, winEnd));
+      final windowText = winEnd > winStart ? plainText.substring(winStart, winEnd) : '';
+      final hasNearbyWaqf = !isPinMarker && _waqfSignRe.hasMatch(windowText);
+      final hasTallMark = !isPinMarker && (windowText.contains('\u0653') || windowText.contains('\u0651'));
 
       final effectiveFs = isPinMarker
           ? (labelFontSize * 1.25).clamp(9.5, 13.5)
-          : (hasNearbyWaqf ? (labelFontSize * 0.84).clamp(6.2, 9.0) : labelFontSize);
+          : (hasNearbyWaqf ? (labelFontSize * 0.82).clamp(6.0, 8.8) : labelFontSize);
 
       final labelPainter = TextPainter(
         text: TextSpan(
@@ -2982,15 +3005,32 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
         textDirection: TextDirection.rtl,
       )..layout();
 
-      final dx = (b.center.dx - labelPainter.width * 0.5).clamp(0.0, math.max(0.0, size.width - labelPainter.width)).toDouble();
-      final waqfExtraLift = hasNearbyWaqf ? (fontSize * 0.16).clamp(3.8, 6.0) : 0.0;
-      final dy = b.top - (fontSize * 0.04) - goldenLift - waqfExtraLift;
-      final candidate = Rect.fromLTWH(dx - 2, dy - 1, labelPainter.width + 4, labelPainter.height + 2);
+      // Dynamic vertical lift clamped strictly BELOW the previous line's descenders (zero collision!)
+      final extraLift = hasNearbyWaqf
+          ? (fontSize * 0.16).clamp(3.8, 6.2)
+          : (hasTallMark ? (fontSize * 0.05).clamp(1.0, 2.2) : 0.0);
+      final rawDy = b.top - (fontSize * 0.04) - goldenLift - extraLift;
+      final dy = math.max(prevLineFloor, rawDy);
 
-      // Avoid overlapping adjacent micro-labels on the same line
-      if (placedRects.any((r) => r.overlaps(candidate))) continue;
-      placedRects.add(candidate);
-      labelPainter.paint(canvas, Offset(dx, dy));
+      // Dynamic horizontal placement: if waqf sign sits at the left end of the word (RTL),
+      // nudge label right into open air; also try subtle ±dx nudges to avoid neighbor overlap!
+      final baseCenterX = b.center.dx + (hasNearbyWaqf ? fontSize * 0.22 : 0.0);
+      final maxDx = math.max(0.0, size.width - labelPainter.width);
+      final candidates = [0.0, 6.0, -6.0, 12.0, -12.0];
+      double? chosenDx;
+      Rect? chosenRect;
+      for (final nudge in candidates) {
+        final tryDx = (baseCenterX - labelPainter.width * 0.5 + nudge).clamp(0.0, maxDx).toDouble();
+        final cand = Rect.fromLTWH(tryDx - 1.5, dy - 1, labelPainter.width + 3, labelPainter.height + 2);
+        if (!placedRects.any((r) => r.overlaps(cand))) {
+          chosenDx = tryDx;
+          chosenRect = cand;
+          break;
+        }
+      }
+      if (chosenDx == null || chosenRect == null) continue;
+      placedRects.add(chosenRect);
+      labelPainter.paint(canvas, Offset(chosenDx, dy));
     }
   }
 
