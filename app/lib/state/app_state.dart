@@ -54,9 +54,6 @@ class AppState extends ChangeNotifier {
   // Mushaf Preferences
   MushafViewMode mushafViewMode = MushafViewMode.fullPage;
   double fontSize = 24.0;
-  double fontHeightScale = 1.0; // 0.90..1.18 vertical glyph height stretch
-  double tajweedLabelOffset = 0.0; // -12..+12 px vertical fine-tune for written Tajweed labels (+ = higher)
-  String mushafFontFamily = 'UthmanicHafs'; // 'UthmanicHafs' (KFGQPC Uthman Taha) or 'AmiriQuran'
   bool showOrnateBorder = false; // false = full-width edge-to-edge max readability; true = ornate chain border
   TajweedDisplayMode tajweedMode = TajweedDisplayMode.coloredOnly;
   bool get tajweedEnabled => tajweedMode != TajweedDisplayMode.textOnly;
@@ -106,10 +103,6 @@ class AppState extends ChangeNotifier {
     final vmIdx = _prefs.getInt('mushafViewMode') ?? MushafViewMode.fullPage.index;
     mushafViewMode = MushafViewMode.values[vmIdx.clamp(0, 1)];
     fontSize = _prefs.getDouble('fontSize') ?? 24.0;
-    fontHeightScale = (_prefs.getDouble('fontHeightScale') ?? 1.0).clamp(0.90, 1.18);
-    tajweedLabelOffset = (_prefs.getDouble('tajweedLabelOffset') ?? 0.0).clamp(-12.0, 12.0);
-    final savedFont = _prefs.getString('mushafFontFamily');
-    mushafFontFamily = (savedFont == 'UthmanicHafs' || savedFont == 'AmiriQuran') ? savedFont! : 'UthmanicHafs';
     showOrnateBorder = _prefs.getBool('showOrnateBorder') ?? false;
     final tmModeIdx = _prefs.getInt('tajweedMode');
     if (tmModeIdx != null) {
@@ -250,25 +243,6 @@ class AppState extends ChangeNotifier {
   void setFontSize(double size) {
     fontSize = size.clamp(18.0, 52.0);
     _prefs.setDouble('fontSize', fontSize);
-    notifyListeners();
-  }
-
-  void setFontHeightScale(double scale) {
-    fontHeightScale = scale.clamp(0.90, 1.18);
-    _prefs.setDouble('fontHeightScale', fontHeightScale);
-    notifyListeners();
-  }
-
-  void setTajweedLabelOffset(double offset) {
-    tajweedLabelOffset = offset.clamp(-12.0, 12.0);
-    _prefs.setDouble('tajweedLabelOffset', tajweedLabelOffset);
-    notifyListeners();
-  }
-
-  void setMushafFontFamily(String family) {
-    if (family != 'AmiriQuran' && family != 'UthmanicHafs') return;
-    mushafFontFamily = family;
-    _prefs.setString('mushafFontFamily', family);
     notifyListeners();
   }
 

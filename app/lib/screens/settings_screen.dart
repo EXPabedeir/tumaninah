@@ -4,7 +4,6 @@ import '../services/update_service.dart';
 import '../services/widget_sync_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
-import '../utils/tajweed_parser.dart';
 import '../widgets/reciter_picker_sheet.dart';
 import '../widgets/tuma_toast.dart';
 import '../widgets/update_sheet.dart';
@@ -97,29 +96,6 @@ class SettingsScreen extends StatelessWidget {
                       activeThumbColor: c.primary,
                       onChanged: (v) => state.setAutoAdvance(v),
                     ),
-                    const Divider(height: 18),
-                    // Mushaf Calligraphy Font Switcher (Amiri Quran vs KFGQPC Uthmanic Hafs)
-                    Text(
-                      ar ? 'خط المصحف الشريف' : 'Mushaf Calligraphy Font',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary),
-                    ),
-                    const SizedBox(height: 8),
-                    SegmentedButton<String>(
-                      showSelectedIcon: false,
-                      segments: [
-                        ButtonSegment(
-                          value: 'UthmanicHafs',
-                          label: Text(ar ? 'مجمع الملك فهد (حفص)' : 'KFGQPC Hafs', style: const TextStyle(fontSize: 12)),
-                        ),
-                        ButtonSegment(
-                          value: 'AmiriQuran',
-                          label: Text(ar ? 'الأميري القرآني' : 'Amiri Quran', style: const TextStyle(fontSize: 12)),
-                        ),
-                      ],
-                      selected: {state.mushafFontFamily},
-                      onSelectionChanged: (s) => state.setMushafFontFamily(s.first),
-                    ),
-                    const SizedBox(height: 6),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(ar ? 'إطار مزخرف لصفحات المصحف' : 'Ornate Page Border'),
@@ -130,191 +106,6 @@ class SettingsScreen extends StatelessWidget {
                       value: state.showOrnateBorder,
                       activeThumbColor: c.primary,
                       onChanged: (v) => state.setShowOrnateBorder(v),
-                    ),
-                    const SizedBox(height: 8),
-                    // Mushaf Vertical Font Height Stretch Slider
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                ar ? 'ارتفاع ومطّ خط المصحف' : 'Mushaf Font Height Stretch',
-                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary),
-                              ),
-                              Text(
-                                ar ? 'اسحب لزيادة أو تقليل طول الحروف عمودياً' : 'Drag to stretch or compact letter height vertically',
-                                style: TextStyle(fontSize: 11.5, color: c.textSecondary),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: c.surfaceEmerald,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                ar
-                                    ? '${TajweedParser.toArabicDigits((state.fontHeightScale * 100).round())}٪'
-                                    : '${(state.fontHeightScale * 100).round()}%',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.primary),
-                              ),
-                            ),
-                            if ((state.fontHeightScale - 1.0).abs() >= 0.01) ...[
-                              const SizedBox(width: 6),
-                              InkWell(
-                                onTap: () => state.setFontHeightScale(1.0),
-                                borderRadius: BorderRadius.circular(999),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: c.surfaceGold,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    ar ? 'افتراضي' : 'Reset',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    // Live Uthmani Font Height Preview
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: c.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: c.borderSubtle),
-                      ),
-                      child: Center(
-                        child: Align(
-                          alignment: Alignment.center,
-                          heightFactor: state.fontHeightScale,
-                          child: Transform(
-                            alignment: Alignment.center,
-                            transform: Matrix4.diagonal3Values(1.0, state.fontHeightScale, 1.0),
-                            child: Text(
-                              'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
-                              textDirection: TextDirection.rtl,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontFamily: state.mushafFontFamily,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                                height: 1.6,
-                                color: c.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        Icon(Icons.compress_rounded, size: 17, color: c.textSecondary),
-                        Expanded(
-                          child: Slider(
-                            value: state.fontHeightScale.clamp(0.90, 1.18),
-                            min: 0.90,
-                            max: 1.18,
-                            divisions: 14,
-                            activeColor: c.primary,
-                            inactiveColor: c.borderSubtle,
-                            label: ar
-                                ? '${TajweedParser.toArabicDigits((state.fontHeightScale * 100).round())}٪'
-                                : '${(state.fontHeightScale * 100).round()}%',
-                            onChanged: (v) => state.setFontHeightScale(v),
-                          ),
-                        ),
-                        Icon(Icons.expand_rounded, size: 17, color: c.primary),
-                      ],
-                    ),
-                    const Divider(height: 18),
-                    // Tajweed Written Labels Vertical Height Slider
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                ar ? 'ارتفاع أحكام التجويد المكتوبة' : 'Tajweed Labels Vertical Offset',
-                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary),
-                              ),
-                              Text(
-                                ar ? 'قرّب أو ارفع كلمات التجويد فوق الآية حسب راحتك' : 'Move written Tajweed labels closer or higher above verses',
-                                style: TextStyle(fontSize: 11.5, color: c.textSecondary),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: c.surfaceEmerald,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                '${state.tajweedLabelOffset >= 0 ? '+' : ''}${state.tajweedLabelOffset.round()}',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.primary),
-                              ),
-                            ),
-                            if (state.tajweedLabelOffset.abs() >= 0.5) ...[
-                              const SizedBox(width: 6),
-                              InkWell(
-                                onTap: () => state.setTajweedLabelOffset(0.0),
-                                borderRadius: BorderRadius.circular(999),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: c.surfaceGold,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    ar ? 'افتراضي' : 'Reset',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        Icon(Icons.arrow_downward_rounded, size: 16, color: c.textSecondary),
-                        Expanded(
-                          child: Slider(
-                            value: state.tajweedLabelOffset.clamp(-12.0, 12.0),
-                            min: -12.0,
-                            max: 12.0,
-                            divisions: 24,
-                            activeColor: c.primary,
-                            inactiveColor: c.borderSubtle,
-                            label: '${state.tajweedLabelOffset >= 0 ? '+' : ''}${state.tajweedLabelOffset.round()}',
-                            onChanged: (v) => state.setTajweedLabelOffset(v),
-                          ),
-                        ),
-                        Icon(Icons.arrow_upward_rounded, size: 16, color: c.primary),
-                      ],
                     ),
                   ],
                 ),
@@ -510,8 +301,8 @@ class SettingsScreen extends StatelessWidget {
                       icon: Icons.code_rounded,
                       title: ar ? 'الخطوط والترخيص المفتوح' : 'Fonts & Open-Source License',
                       body: ar
-                          ? 'خط الأميري القرآني (Amiri Quran) وخط مجمع الملك فهد (KFGQPC Uthmanic Script HAFS v20)، مع خط Cairo بترخيص SIL OFL. تطبيق «طمأنينة» مفتوح المصدر برخصة MIT (github.com/EXPabedeir/tumaninah).'
-                          : 'Amiri Quran & Official King Fahd Complex Uthmanic Hafs v20 fonts (SIL OFL) & Cairo font. Tuma’ninah is 100% open-source under the MIT License (github.com/EXPabedeir/tumaninah).',
+                          ? 'خط مصحف الحرم المكي والمدينة (KFGQPC Uthmanic Script HAFS v20) من مجمع الملك فهد لطباعة المصحف الشريف، مع خط Cairo بترخيص SIL OFL. تطبيق «طمأنينة» مفتوح المصدر برخصة MIT (github.com/EXPabedeir/tumaninah).'
+                          : 'Official King Fahd Complex Uthmanic Hafs v20 font (KFGQPC) & Cairo font (SIL OFL). Tuma’ninah is 100% open-source under the MIT License (github.com/EXPabedeir/tumaninah).',
                     ),
                   ],
                 ),
@@ -542,7 +333,7 @@ class SettingsScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(ar ? 'طمأنينة • الإصدار ١.٥.٥' : 'Tuma’ninah v1.5.5', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          Text(ar ? 'طمأنينة • الإصدار ١.٦.٠' : 'Tuma’ninah v1.6.0', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
                           Text(ar ? 'المصحف والأذكار Offline ✓' : '100% Offline Ready ✓', style: TextStyle(fontSize: 11.5, color: c.success, fontWeight: FontWeight.w600)),
                         ],
                       ),

@@ -581,43 +581,6 @@ class _MushafScreenState extends State<MushafScreen> {
                         const SizedBox(height: 10),
                         _tajweedLegendRow(c, ar),
                       ],
-                      if (widget.state.tajweedMode != TajweedDisplayMode.coloredOnly) ...[
-                        const SizedBox(height: 10),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              ar ? 'ارتفاع أحكام التجويد المكتوبة' : 'Tajweed Labels Height',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textSecondary),
-                            ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '${widget.state.tajweedLabelOffset >= 0 ? '+' : ''}${widget.state.tajweedLabelOffset.round()}',
-                                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.primary),
-                                ),
-                                if (widget.state.tajweedLabelOffset.abs() >= 0.5) ...[
-                                  const SizedBox(width: 6),
-                                  InkWell(
-                                    onTap: () => widget.state.setTajweedLabelOffset(0.0),
-                                    child: Text(ar ? 'افتراضي' : 'Reset', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold)),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                        Slider(
-                          value: widget.state.tajweedLabelOffset.clamp(-12.0, 12.0),
-                          min: -12.0,
-                          max: 12.0,
-                          divisions: 24,
-                          activeColor: c.primary,
-                          inactiveColor: c.borderSubtle,
-                          onChanged: (v) => widget.state.setTajweedLabelOffset(v),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -1608,35 +1571,33 @@ class _MushafScreenState extends State<MushafScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _applyFontHeightStretch(
-                        RichText(
-                          textAlign: TextAlign.right,
-                          textDirection: TextDirection.rtl,
-                          text: TextSpan(
-                            children: [
-                              ...TajweedParser.parse(
-                                a.rawTajweedText,
-                                colors: c,
-                                tajweedEnabled: widget.state.tajweedEnabled,
-                                baseStyle: TextStyle(
-                                  fontFamily: widget.state.mushafFontFamily,
-                                  fontSize: widget.state.fontSize,
-                                  height: 1.95,
-                                  color: c.textPrimary,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                      RichText(
+                        textAlign: TextAlign.right,
+                        textDirection: TextDirection.rtl,
+                        text: TextSpan(
+                          children: [
+                            ...TajweedParser.parse(
+                              a.rawTajweedText,
+                              colors: c,
+                              tajweedEnabled: widget.state.tajweedEnabled,
+                              baseStyle: TextStyle(
+                                fontFamily: 'UthmanicHafs',
+                                fontSize: widget.state.fontSize,
+                                height: 1.95,
+                                color: c.textPrimary,
+                                fontWeight: FontWeight.w700,
                               ),
-                              TextSpan(
-                                text: '  ﴿${TajweedParser.toArabicDigits(a.numberInSurah)}﴾',
-                                style: TextStyle(
-                                  fontFamily: 'UthmanicHafs',
-                                  fontSize: widget.state.fontSize * 0.85,
-                                  color: c.accentGold,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                            ),
+                            TextSpan(
+                              text: '  ﴿${TajweedParser.toArabicDigits(a.numberInSurah)}﴾',
+                              style: TextStyle(
+                                fontFamily: 'UthmanicHafs',
+                                fontSize: widget.state.fontSize * 0.85,
+                                color: c.accentGold,
+                                fontWeight: FontWeight.bold,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -2109,7 +2070,7 @@ class _MushafScreenState extends State<MushafScreen> {
       final mid = (low + high) * 0.5;
       tp.text = TextSpan(
         text: sampleText,
-        style: TextStyle(fontFamily: widget.state.mushafFontFamily, fontSize: mid, height: lineHeight),
+        style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: mid, height: lineHeight),
       );
       tp.layout(maxWidth: math.max(120.0, width));
       if (tp.height <= targetHeight) {
@@ -2253,9 +2214,8 @@ class _MushafScreenState extends State<MushafScreen> {
           }
         }
 
-        final quranFont = widget.state.mushafFontFamily;
         final baseStyle = TextStyle(
-          fontFamily: quranFont,
+          fontFamily: 'UthmanicHafs',
           fontSize: fontSize,
           height: lineHeight,
           color: c.textPrimary,
@@ -2271,14 +2231,12 @@ class _MushafScreenState extends State<MushafScreen> {
 
         for (final sp in parsed) {
           final rawTxt = sp.text ?? '';
-          final txt = quranFont == 'UthmanicHafs'
-              ? _stripAndRecordLiftedMaddahs(
-                  rawTxt,
-                  cursor,
-                  sp.style?.color ?? c.textPrimary,
-                  liftedMaddahs,
-                )
-              : rawTxt;
+          final txt = _stripAndRecordLiftedMaddahs(
+            rawTxt,
+            cursor,
+            sp.style?.color ?? c.textPrimary,
+            liftedMaddahs,
+          );
           cursor += txt.length;
           spans.add(TextSpan(
             text: txt,
@@ -2330,29 +2288,25 @@ class _MushafScreenState extends State<MushafScreen> {
       widgets.add(
         Padding(
           padding: EdgeInsets.only(top: tajweedLabels.isNotEmpty ? 16.0 : 0.0),
-          child: _applyFontHeightStretch(
-            CustomPaint(
-              painter: highlightRanges.isNotEmpty
-                  ? _RoundedAyahHighlightPainter(
-                      textSpan: fullSpan,
-                      ranges: highlightRanges,
-                    )
-                  : null,
-              foregroundPainter: (tajweedLabels.isNotEmpty || liftedMaddahs.isNotEmpty)
-                  ? _InlineTajweedLabelsPainter(
-                      textSpan: fullSpan,
-                      labels: tajweedLabels,
-                      liftedMaddahs: liftedMaddahs,
-                      fontSize: fontSize,
-                      isAmiriQuran: widget.state.mushafFontFamily == 'AmiriQuran',
-                      labelOffsetY: widget.state.tajweedLabelOffset,
-                    )
-                  : null,
-              child: Text.rich(
-                fullSpan,
-                textAlign: TextAlign.justify,
-                textDirection: TextDirection.rtl,
-              ),
+          child: CustomPaint(
+            painter: highlightRanges.isNotEmpty
+                ? _RoundedAyahHighlightPainter(
+                    textSpan: fullSpan,
+                    ranges: highlightRanges,
+                  )
+                : null,
+            foregroundPainter: (tajweedLabels.isNotEmpty || liftedMaddahs.isNotEmpty)
+                ? _InlineTajweedLabelsPainter(
+                    textSpan: fullSpan,
+                    labels: tajweedLabels,
+                    liftedMaddahs: liftedMaddahs,
+                    fontSize: fontSize,
+                  )
+                : null,
+            child: Text.rich(
+              fullSpan,
+              textAlign: TextAlign.justify,
+              textDirection: TextDirection.rtl,
             ),
           ),
         ),
@@ -2368,23 +2322,6 @@ class _MushafScreenState extends State<MushafScreen> {
     }
     flushBuffer();
     return widgets;
-  }
-
-  /// Layout-honest vertical stretch wrapper: stretches glyph height by `fontHeightScale`
-  /// while reporting the EXACT stretched height (`H * scaleY`) to parent FittedBox/Column
-  /// so Basmalah, Surah banners, and the bottom page medallion NEVER overlap!
-  Widget _applyFontHeightStretch(Widget child) {
-    final scaleY = widget.state.fontHeightScale;
-    if ((scaleY - 1.0).abs() < 0.005) return child;
-    return Align(
-      alignment: Alignment.center,
-      heightFactor: scaleY,
-      child: Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
-        child: child,
-      ),
-    );
   }
 
   /// Separates `U+0670 + U+0653` (Dagger Alif + Wavy Maddah) so the Dagger Alif renders
@@ -2419,8 +2356,7 @@ class _MushafScreenState extends State<MushafScreen> {
   /// Measures and caches the pixel-exact natural width of a single Uthmani line so
   /// all 15 lines align to 0.5px razor-straight margins AND repeat views hit cache in 0ms!
   double _measureExactLineWidth(String plain, double fontSize) {
-    final fontFam = widget.state.mushafFontFamily;
-    final key = '${fontFam}_${fontSize.toStringAsFixed(1)}_${plain.hashCode}_${plain.length}';
+    final key = '${fontSize.toStringAsFixed(1)}_${plain.hashCode}_${plain.length}';
     final cached = _exactLineWidthCache[key];
     if (cached != null) return cached;
 
@@ -2428,7 +2364,7 @@ class _MushafScreenState extends State<MushafScreen> {
       text: TextSpan(
         text: plain,
         style: TextStyle(
-          fontFamily: fontFam,
+          fontFamily: 'UthmanicHafs',
           fontSize: fontSize,
           fontWeight: FontWeight.w700,
         ),
@@ -2505,13 +2441,12 @@ class _MushafScreenState extends State<MushafScreen> {
       if (est > maxLineEstWidth) maxLineEstWidth = est;
     }
     final targetLineWidth = maxLineEstWidth;
-    // Compensate vertical lineHeight by exact widthScale & stretchY so all 15 lines ALWAYS fill
-    // 100% of screen width & height without ever squishing horizontally when stretched!
-    final stretchY = widget.state.fontHeightScale.clamp(0.90, 1.18);
+    // Compensate vertical lineHeight by exact widthScale so all 15 lines ALWAYS fill
+    // 100% of screen width & height edge-to-edge!
     final widthScale = (targetLineWidth / math.max(120.0, availableWidth)).clamp(1.0, 1.55);
     final naturalLineHeight = (usableH * widthScale) / (math.max(10, pageLines.length) * fontSize);
     final lineHeight = expandLines
-        ? (naturalLineHeight / stretchY).clamp(1.30, 3.45)
+        ? naturalLineHeight.clamp(1.55, 3.45)
         : (showInlineLabels ? 2.25 : 1.90);
 
     // Accumulate contiguous lines into ONE single Text.rich block for 15× faster layout/shaping!
@@ -2554,8 +2489,6 @@ class _MushafScreenState extends State<MushafScreen> {
                 labels: labelsCopy,
                 liftedMaddahs: maddahsCopy,
                 fontSize: fontSize,
-                isAmiriQuran: widget.state.mushafFontFamily == 'AmiriQuran',
-                labelOffsetY: widget.state.tajweedLabelOffset,
                 textAlign: TextAlign.center,
                 softWrap: false,
               )
@@ -2571,11 +2504,11 @@ class _MushafScreenState extends State<MushafScreen> {
       final fitted = SizedBox(
         width: availableWidth,
         child: Padding(
-          padding: EdgeInsets.only(top: labelsCopy.isNotEmpty ? 8.0 : 0.0),
+          padding: EdgeInsets.only(top: labelsCopy.isNotEmpty ? 12.0 : 0.0),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.center,
-            child: _applyFontHeightStretch(richBlock),
+            child: richBlock,
           ),
         ),
       );
@@ -2655,9 +2588,8 @@ class _MushafScreenState extends State<MushafScreen> {
           }
         }
 
-        final quranFont = widget.state.mushafFontFamily;
         final baseStyle = TextStyle(
-          fontFamily: quranFont,
+          fontFamily: 'UthmanicHafs',
           fontSize: fontSize,
           height: lineHeight,
           color: c.textPrimary,
@@ -2673,14 +2605,12 @@ class _MushafScreenState extends State<MushafScreen> {
 
         for (final sp in parsedSpans) {
           final rawTxt = sp.text ?? '';
-          final txt = quranFont == 'UthmanicHafs'
-              ? _stripAndRecordLiftedMaddahs(
-                  rawTxt,
-                  localCursor,
-                  sp.style?.color ?? c.textPrimary,
-                  lineMaddahs,
-                )
-              : rawTxt;
+          final txt = _stripAndRecordLiftedMaddahs(
+            rawTxt,
+            localCursor,
+            sp.style?.color ?? c.textPrimary,
+            lineMaddahs,
+          );
           localCursor += txt.length;
           lineSpans.add(TextSpan(
             text: txt,
@@ -2922,12 +2852,12 @@ class _RoundedAyahHighlightPainter extends CustomPainter {
 /// `إقلاب(٢)`, `مد(٤-٥)`, `مد(٦)`, `غنّة(٢)`) DIRECTLY ABOVE the exact Tajweed word/letters
 /// without ever breaking Arabic cursive ligation or justified line alignment!
 class _InlineTajweedLabelsPainter extends CustomPainter {
+  static final RegExp _waqfSignRe = RegExp(r'[\u06D6-\u06DC]');
+
   final TextSpan textSpan;
   final List<({int start, int end, String label, Color color})> labels;
   final List<({int start, int end, Color color, bool isTatweel})> liftedMaddahs;
   final double fontSize;
-  final bool isAmiriQuran;
-  final double labelOffsetY;
   final TextAlign textAlign;
   final bool softWrap;
 
@@ -2936,8 +2866,6 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
     required this.labels,
     this.liftedMaddahs = const [],
     required this.fontSize,
-    this.isAmiriQuran = false,
-    this.labelOffsetY = 0.0,
     this.textAlign = TextAlign.justify,
     this.softWrap = true,
   });
@@ -2978,7 +2906,10 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
       mp.paint(canvas, Offset(b.center.dx - mp.width * 0.5 + xShift, b.top - yLift));
     }
 
+    final plainText = textSpan.toPlainText();
     final labelFontSize = (fontSize * 0.34).clamp(7.0, 10.5);
+    // Golden +8 proportional lift for KFGQPC UthmanicHafs (exact sweet spot!)
+    final goldenLift = (fontSize * 0.30).clamp(6.8, 10.0);
     final placedRects = <Rect>[];
 
     for (final item in labels) {
@@ -2990,12 +2921,24 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
       if (b.width <= 0 || b.height <= 0) continue;
 
       final isPinMarker = item.label.contains('📌');
+      // Dynamically detect any tall waqf sign (ۖ صلى / ۗ قلى / ۚ ج / ۘ م / ۙ لا) right on this word
+      // so we lift & subtly shrink ONLY that label — zero collision with waqf signs anywhere!
+      final winStart = math.max(0, item.start - 1);
+      final winEnd = math.min(plainText.length, item.end + 4);
+      final hasNearbyWaqf = !isPinMarker &&
+          winEnd > winStart &&
+          _waqfSignRe.hasMatch(plainText.substring(winStart, winEnd));
+
+      final effectiveFs = isPinMarker
+          ? (labelFontSize * 1.25).clamp(9.5, 13.5)
+          : (hasNearbyWaqf ? (labelFontSize * 0.84).clamp(6.2, 9.0) : labelFontSize);
+
       final labelPainter = TextPainter(
         text: TextSpan(
           text: item.label,
           style: TextStyle(
             fontFamily: isPinMarker ? null : 'Cairo',
-            fontSize: isPinMarker ? (labelFontSize * 1.25).clamp(9.5, 13.5) : labelFontSize,
+            fontSize: effectiveFs,
             fontWeight: FontWeight.w700,
             color: item.color.withValues(alpha: 0.92),
             height: 1.0,
@@ -3005,10 +2948,8 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
       )..layout();
 
       final dx = (b.center.dx - labelPainter.width * 0.5).clamp(0.0, math.max(0.0, size.width - labelPainter.width)).toDouble();
-      // Auto-calibrated per font (AmiriQuran has taller OpenType ascender than UthmanicHafs)
-      // plus user's fine-tune slider (positive = higher, negative = closer to word).
-      final baseAnchor = isAmiriQuran ? (fontSize * 0.26) : (-fontSize * 0.04);
-      final dy = b.top + baseAnchor - labelOffsetY;
+      final waqfExtraLift = hasNearbyWaqf ? (fontSize * 0.16).clamp(3.8, 6.0) : 0.0;
+      final dy = b.top - (fontSize * 0.04) - goldenLift - waqfExtraLift;
       final candidate = Rect.fromLTWH(dx - 2, dy - 1, labelPainter.width + 4, labelPainter.height + 2);
 
       // Avoid overlapping adjacent micro-labels on the same line
@@ -3023,7 +2964,5 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
       old.labels != labels ||
       old.liftedMaddahs != liftedMaddahs ||
       old.fontSize != fontSize ||
-      old.isAmiriQuran != isAmiriQuran ||
-      old.labelOffsetY != labelOffsetY ||
       old.textSpan != textSpan;
 }
