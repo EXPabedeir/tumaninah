@@ -242,6 +242,80 @@ class SettingsScreen extends StatelessWidget {
                         Icon(Icons.expand_rounded, size: 17, color: c.primary),
                       ],
                     ),
+                    const Divider(height: 18),
+                    // Tajweed Written Labels Vertical Height Slider
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                ar ? 'ارتفاع أحكام التجويد المكتوبة' : 'Tajweed Labels Vertical Offset',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary),
+                              ),
+                              Text(
+                                ar ? 'قرّب أو ارفع كلمات التجويد فوق الآية حسب راحتك' : 'Move written Tajweed labels closer or higher above verses',
+                                style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: c.surfaceEmerald,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '${state.tajweedLabelOffset >= 0 ? '+' : ''}${state.tajweedLabelOffset.round()}',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.primary),
+                              ),
+                            ),
+                            if (state.tajweedLabelOffset.abs() >= 0.5) ...[
+                              const SizedBox(width: 6),
+                              InkWell(
+                                onTap: () => state.setTajweedLabelOffset(0.0),
+                                borderRadius: BorderRadius.circular(999),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: c.surfaceGold,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    ar ? 'افتراضي' : 'Reset',
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        Icon(Icons.arrow_downward_rounded, size: 16, color: c.textSecondary),
+                        Expanded(
+                          child: Slider(
+                            value: state.tajweedLabelOffset.clamp(-12.0, 12.0),
+                            min: -12.0,
+                            max: 12.0,
+                            divisions: 24,
+                            activeColor: c.primary,
+                            inactiveColor: c.borderSubtle,
+                            label: '${state.tajweedLabelOffset >= 0 ? '+' : ''}${state.tajweedLabelOffset.round()}',
+                            onChanged: (v) => state.setTajweedLabelOffset(v),
+                          ),
+                        ),
+                        Icon(Icons.arrow_upward_rounded, size: 16, color: c.primary),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -468,7 +542,7 @@ class SettingsScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(ar ? 'طمأنينة • الإصدار ١.٥.٣' : 'Tuma’ninah v1.5.3', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          Text(ar ? 'طمأنينة • الإصدار ١.٥.٤' : 'Tuma’ninah v1.5.4', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
                           Text(ar ? 'المصحف والأذكار Offline ✓' : '100% Offline Ready ✓', style: TextStyle(fontSize: 11.5, color: c.success, fontWeight: FontWeight.w600)),
                         ],
                       ),

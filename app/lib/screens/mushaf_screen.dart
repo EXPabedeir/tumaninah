@@ -896,6 +896,43 @@ class _MushafScreenState extends State<MushafScreen> {
                         const SizedBox(height: 10),
                         _tajweedLegendRow(c, ar),
                       ],
+                      if (widget.state.tajweedMode != TajweedDisplayMode.coloredOnly) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              ar ? 'ارتفاع أحكام التجويد المكتوبة' : 'Tajweed Labels Height',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textSecondary),
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${widget.state.tajweedLabelOffset >= 0 ? '+' : ''}${widget.state.tajweedLabelOffset.round()}',
+                                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.primary),
+                                ),
+                                if (widget.state.tajweedLabelOffset.abs() >= 0.5) ...[
+                                  const SizedBox(width: 6),
+                                  InkWell(
+                                    onTap: () => widget.state.setTajweedLabelOffset(0.0),
+                                    child: Text(ar ? 'افتراضي' : 'Reset', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accentGold)),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
+                        Slider(
+                          value: widget.state.tajweedLabelOffset.clamp(-12.0, 12.0),
+                          min: -12.0,
+                          max: 12.0,
+                          divisions: 24,
+                          activeColor: c.primary,
+                          inactiveColor: c.borderSubtle,
+                          onChanged: (v) => widget.state.setTajweedLabelOffset(v),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -2622,6 +2659,8 @@ class _MushafScreenState extends State<MushafScreen> {
                       labels: tajweedLabels,
                       liftedMaddahs: liftedMaddahs,
                       fontSize: fontSize,
+                      isAmiriQuran: widget.state.mushafFontFamily == 'AmiriQuran',
+                      labelOffsetY: widget.state.tajweedLabelOffset,
                     )
                   : null,
               child: Text.rich(
@@ -2830,6 +2869,8 @@ class _MushafScreenState extends State<MushafScreen> {
                 labels: labelsCopy,
                 liftedMaddahs: maddahsCopy,
                 fontSize: fontSize,
+                isAmiriQuran: widget.state.mushafFontFamily == 'AmiriQuran',
+                labelOffsetY: widget.state.tajweedLabelOffset,
                 textAlign: TextAlign.center,
                 softWrap: false,
               )
@@ -3200,6 +3241,8 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
   final List<({int start, int end, String label, Color color})> labels;
   final List<({int start, int end, Color color, bool isTatweel})> liftedMaddahs;
   final double fontSize;
+  final bool isAmiriQuran;
+  final double labelOffsetY;
   final TextAlign textAlign;
   final bool softWrap;
 
@@ -3208,6 +3251,8 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
     required this.labels,
     this.liftedMaddahs = const [],
     required this.fontSize,
+    this.isAmiriQuran = false,
+    this.labelOffsetY = 0.0,
     this.textAlign = TextAlign.justify,
     this.softWrap = true,
   });
@@ -3275,10 +3320,10 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
       )..layout();
 
       final dx = (b.center.dx - labelPainter.width * 0.5).clamp(0.0, math.max(0.0, size.width - labelPainter.width)).toDouble();
-      // Keep micro Tajweed labels tightly anchored just above their OWN word's harakat
-      // so they NEVER drift up into the previous line's descenders (even when stretched!).
-      final clearance = (fontSize * 0.08).clamp(1.5, 3.5);
-      final dy = b.top - labelPainter.height - clearance;
+      // Auto-calibrated per font (AmiriQuran has taller OpenType ascender than UthmanicHafs)
+      // plus user's fine-tune slider (positive = higher, negative = closer to word).
+      final baseAnchor = isAmiriQuran ? (fontSize * 0.26) : (-fontSize * 0.04);
+      final dy = b.top + baseAnchor - labelOffsetY;
       final candidate = Rect.fromLTWH(dx - 2, dy - 1, labelPainter.width + 4, labelPainter.height + 2);
 
       // Avoid overlapping adjacent micro-labels on the same line
@@ -3290,5 +3335,10 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _InlineTajweedLabelsPainter old) =>
-      old.labels != labels || old.liftedMaddahs != liftedMaddahs || old.fontSize != fontSize || old.textSpan != textSpan;
+      old.labels != labels ||
+      old.liftedMaddahs != liftedMaddahs ||
+      old.fontSize != fontSize ||
+      old.isAmiriQuran != isAmiriQuran ||
+      old.labelOffsetY != labelOffsetY ||
+      old.textSpan != textSpan;
 }
