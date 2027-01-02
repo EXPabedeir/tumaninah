@@ -2781,15 +2781,14 @@ class _MushafScreenState extends State<MushafScreen> {
       if (est > maxLineEstWidth) maxLineEstWidth = est;
     }
     final targetLineWidth = maxLineEstWidth;
-    // Compensate vertical lineHeight by exact widthScale (and fontHeightScale) so when FittedBox
-    // scales down horizontally, the 15 lines fill 100% of the vertical height from top header to
-    // bottom page medallion while letters stretch taller cleanly into the inter-line space!
-    final stretchY = widget.state.fontHeightScale.clamp(0.85, 1.35);
+    // Compensate vertical lineHeight by exact widthScale & stretchY so all 15 lines ALWAYS fill
+    // 100% of screen width & height without ever squishing horizontally when stretched!
+    final stretchY = widget.state.fontHeightScale.clamp(0.90, 1.18);
     final widthScale = (targetLineWidth / math.max(120.0, availableWidth)).clamp(1.0, 1.55);
+    final naturalLineHeight = (usableH * widthScale) / (math.max(10, pageLines.length) * fontSize);
     final lineHeight = expandLines
-        ? (((usableH * widthScale) / (math.max(10, pageLines.length) * fontSize)) / stretchY)
-            .clamp(showInlineLabels ? 1.85 : 1.42, 3.45)
-        : (showInlineLabels ? 2.38 : 1.90);
+        ? (naturalLineHeight / stretchY).clamp(1.30, 3.45)
+        : (showInlineLabels ? 2.25 : 1.90);
 
     // Accumulate contiguous lines into ONE single Text.rich block for 15× faster layout/shaping!
     final blockSpans = <InlineSpan>[];
@@ -2846,7 +2845,7 @@ class _MushafScreenState extends State<MushafScreen> {
       final fitted = SizedBox(
         width: availableWidth,
         child: Padding(
-          padding: EdgeInsets.only(top: labelsCopy.isNotEmpty ? 16.0 : 0.0),
+          padding: EdgeInsets.only(top: labelsCopy.isNotEmpty ? 8.0 : 0.0),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.center,
@@ -3276,9 +3275,10 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
       )..layout();
 
       final dx = (b.center.dx - labelPainter.width * 0.5).clamp(0.0, math.max(0.0, size.width - labelPainter.width)).toDouble();
-      // Lift micro Tajweed & Mutashabihat labels cleanly ABOVE tall UthmanicHafs waqf signs (ج / صلى / قلى) & harakat!
-      final waqfClearance = (fontSize * 0.30).clamp(5.5, 12.0);
-      final dy = b.top - labelPainter.height - waqfClearance;
+      // Keep micro Tajweed labels tightly anchored just above their OWN word's harakat
+      // so they NEVER drift up into the previous line's descenders (even when stretched!).
+      final clearance = (fontSize * 0.08).clamp(1.5, 3.5);
+      final dy = b.top - labelPainter.height - clearance;
       final candidate = Rect.fromLTWH(dx - 2, dy - 1, labelPainter.width + 4, labelPainter.height + 2);
 
       // Avoid overlapping adjacent micro-labels on the same line

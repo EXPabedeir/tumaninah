@@ -105,7 +105,7 @@ class AppState extends ChangeNotifier {
     final vmIdx = _prefs.getInt('mushafViewMode') ?? MushafViewMode.fullPage.index;
     mushafViewMode = MushafViewMode.values[vmIdx.clamp(0, 1)];
     fontSize = _prefs.getDouble('fontSize') ?? 24.0;
-    fontHeightScale = (_prefs.getDouble('fontHeightScale') ?? 1.0).clamp(0.85, 1.35);
+    fontHeightScale = (_prefs.getDouble('fontHeightScale') ?? 1.0).clamp(0.90, 1.18);
     final savedFont = _prefs.getString('mushafFontFamily');
     mushafFontFamily = (savedFont == 'UthmanicHafs' || savedFont == 'AmiriQuran') ? savedFont! : 'UthmanicHafs';
     showOrnateBorder = _prefs.getBool('showOrnateBorder') ?? false;
@@ -252,7 +252,7 @@ class AppState extends ChangeNotifier {
   }
 
   void setFontHeightScale(double scale) {
-    fontHeightScale = scale.clamp(0.85, 1.35);
+    fontHeightScale = scale.clamp(0.90, 1.18);
     _prefs.setDouble('fontHeightScale', fontHeightScale);
     notifyListeners();
   }

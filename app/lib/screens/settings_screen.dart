@@ -227,10 +227,10 @@ class SettingsScreen extends StatelessWidget {
                         Icon(Icons.compress_rounded, size: 17, color: c.textSecondary),
                         Expanded(
                           child: Slider(
-                            value: state.fontHeightScale,
-                            min: 0.85,
-                            max: 1.35,
-                            divisions: 25,
+                            value: state.fontHeightScale.clamp(0.90, 1.18),
+                            min: 0.90,
+                            max: 1.18,
+                            divisions: 14,
                             activeColor: c.primary,
                             inactiveColor: c.borderSubtle,
                             label: ar
@@ -468,7 +468,7 @@ class SettingsScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(ar ? 'طمأنينة • الإصدار ١.٥.٢' : 'Tuma’ninah v1.5.2', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          Text(ar ? 'طمأنينة • الإصدار ١.٥.٣' : 'Tuma’ninah v1.5.3', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
                           Text(ar ? 'المصحف والأذكار Offline ✓' : '100% Offline Ready ✓', style: TextStyle(fontSize: 11.5, color: c.success, fontWeight: FontWeight.w600)),
                         ],
                       ),
