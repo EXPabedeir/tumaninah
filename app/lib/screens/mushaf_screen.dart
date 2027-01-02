@@ -2775,6 +2775,8 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
         maxWidth: softWrap ? size.width : double.infinity,
       );
 
+    final plainText = textSpan.toPlainText();
+
     // 1. Paint lifted UthmanicHafs wavy Maddahs (ٓ) cleanly ABOVE Dagger Alifs (ٰ) with visible gap!
     for (final m in liftedMaddahs) {
       final boxes = tp.getBoxesForSelection(
@@ -2795,12 +2797,18 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
         ),
         textDirection: TextDirection.rtl,
       )..layout();
-      final yLift = m.isTatweel ? fontSize * 0.70 : fontSize * 0.62;
-      final xShift = m.isTatweel ? 0.0 : -fontSize * 0.05;
+      // If preceded by tall `لَ` (e.g., عَلَىٰٓ / إِلَىٰٓ), nudge slightly left & higher to clear لَ's fathah!
+      final preStart = math.max(0, m.start - 2);
+      final precededByLam = m.start > 0 && plainText.substring(preStart, m.start).contains('ل');
+      final yLift = m.isTatweel
+          ? fontSize * 0.70
+          : (precededByLam ? fontSize * 0.68 : fontSize * 0.62);
+      final xShift = m.isTatweel
+          ? 0.0
+          : (precededByLam ? -fontSize * 0.13 : -fontSize * 0.05);
       mp.paint(canvas, Offset(b.center.dx - mp.width * 0.5 + xShift, b.top - yLift));
     }
 
-    final plainText = textSpan.toPlainText();
     final lineMetrics = tp.computeLineMetrics();
     final labelFontSize = (fontSize * 0.34).clamp(7.0, 10.5);
     // Golden +8 proportional lift for KFGQPC UthmanicHafs
@@ -2828,15 +2836,17 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
         }
       }
       final double prevLineFloor = lineIdx > 0
-          ? (lineMetrics[lineIdx - 1].baseline + lineMetrics[lineIdx - 1].descent * 0.55)
+          ? (lineMetrics[lineIdx - 1].baseline + lineMetrics[lineIdx - 1].descent * 0.60)
           : -fontSize * 0.25;
 
       final isPinMarker = item.label.contains('📌');
-      // Dynamically detect tall waqf signs (ۖ صلى / ۗ قلى / ۚ ج / ۘ م / ۙ لا) or tall Maddah/Shaddah
-      final winStart = math.max(0, item.start - 1);
+      // Dynamically inspect surrounding characters for waqf signs, tall Hamzah-Alif (أ/إ/آ), Maddah & Shaddah
+      final winStart = math.max(0, item.start - 2);
       final winEnd = math.min(plainText.length, item.end + 4);
       final windowText = winEnd > winStart ? plainText.substring(winStart, winEnd) : '';
       final hasNearbyWaqf = !isPinMarker && _waqfSignRe.hasMatch(windowText);
+      final hasTallHamzaAlif = !isPinMarker &&
+          (windowText.contains('أ') || windowText.contains('إ') || windowText.contains('آ'));
       final hasTallMark = !isPinMarker && (windowText.contains('\u0653') || windowText.contains('\u0651'));
 
       final effectiveFs = isPinMarker
@@ -2857,23 +2867,31 @@ class _InlineTajweedLabelsPainter extends CustomPainter {
         textDirection: TextDirection.rtl,
       )..layout();
 
-      // Dynamic vertical lift clamped strictly BELOW the previous line's descenders (zero collision!)
+      // If a waqf sign (صلى / قلى / ج) leaves NO collision-free corridor below the previous line,
+      // skip this micro-label gracefully and let the Tajweed COLOR carry the rule cleanly!
+      if (hasNearbyWaqf) {
+        final waqfClearY = b.top - (fontSize * 0.50);
+        if (prevLineFloor > waqfClearY) continue;
+      }
+
+      // Dynamic vertical lift (+2.5px extra for tall أَ/إِ/آ or stacked harakat) clamped below prev line
       final extraLift = hasNearbyWaqf
-          ? (fontSize * 0.16).clamp(3.8, 6.2)
-          : (hasTallMark ? (fontSize * 0.05).clamp(1.0, 2.2) : 0.0);
+          ? (fontSize * 0.18).clamp(4.2, 6.8)
+          : (hasTallHamzaAlif
+              ? (fontSize * 0.10).clamp(2.2, 3.6)
+              : (hasTallMark ? (fontSize * 0.06).clamp(1.4, 2.6) : 0.0));
       final rawDy = b.top - (fontSize * 0.04) - goldenLift - extraLift;
       final dy = math.max(prevLineFloor, rawDy);
 
-      // Dynamic horizontal placement: if waqf sign sits at the left end of the word (RTL),
-      // nudge label right into open air; also try subtle ±dx nudges to avoid neighbor overlap!
-      final baseCenterX = b.center.dx + (hasNearbyWaqf ? fontSize * 0.22 : 0.0);
+      // Dynamic horizontal placement with 4px breathing space between adjacent labels
+      final baseCenterX = b.center.dx + (hasNearbyWaqf ? fontSize * 0.24 : 0.0);
       final maxDx = math.max(0.0, size.width - labelPainter.width);
       final candidates = [0.0, 6.0, -6.0, 12.0, -12.0];
       double? chosenDx;
       Rect? chosenRect;
       for (final nudge in candidates) {
         final tryDx = (baseCenterX - labelPainter.width * 0.5 + nudge).clamp(0.0, maxDx).toDouble();
-        final cand = Rect.fromLTWH(tryDx - 1.5, dy - 1, labelPainter.width + 3, labelPainter.height + 2);
+        final cand = Rect.fromLTWH(tryDx - 4.0, dy - 1.5, labelPainter.width + 8.0, labelPainter.height + 3.0);
         if (!placedRects.any((r) => r.overlaps(cand))) {
           chosenDx = tryDx;
           chosenRect = cand;

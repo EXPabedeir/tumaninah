@@ -540,7 +540,7 @@ class SettingsScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(ar ? 'طمأنينة • الإصدار ١.٧.١' : 'Tuma’ninah v1.7.1', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          Text(ar ? 'طمأنينة • الإصدار ١.٧.٢' : 'Tuma’ninah v1.7.2', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
                           Text(ar ? 'المصحف والأذكار Offline ✓' : '100% Offline Ready ✓', style: TextStyle(fontSize: 11.5, color: c.success, fontWeight: FontWeight.w600)),
                         ],
                       ),
