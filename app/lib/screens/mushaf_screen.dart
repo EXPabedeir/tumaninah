@@ -2082,6 +2082,142 @@ class _MushafScreenState extends State<MushafScreen> {
     return sb.toString();
   }
 
+  static const String _kashidaDualJoiners = 'بتثجحخسشصضطظعغفقكلمنهي';
+  static final RegExp _arabicDiacriticRe = RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]');
+  static final RegExp _arabicLetterRe = RegExp(r'[\u0621-\u064A\u0671]');
+
+  /// Authentically stretches shorter Quran body lines (like Page 156 bottom lines) using
+  /// calligraphic Kashida (`ـ` U+0640) at 100% valid Arabic join points (never breaking `لا`,
+  /// `الله`, diacritics, or Tajweed spans), and shifts highlight/label/maddah offsets accurately!
+  int _applyKashidaJustification({
+    required List<InlineSpan> lineSpans,
+    required List<({int start, int end, Color color})> lineHighlights,
+    required List<({int start, int end, String label, Color color})> lineLabels,
+    required List<({int start, int end, Color color, bool isTatweel})> lineMaddahs,
+    required int neededKashidas,
+  }) {
+    if (neededKashidas <= 0) return 0;
+    final targetCount = neededKashidas.clamp(1, 12);
+
+    // Collect valid calligraphic join positions across all TextSpans in this line
+    // (at most 1 per word on first pass, 2nd pass adds a 2nd kashida if still needed)
+    final insertions = <({int spanIdx, int localIdx, int linePos})>[];
+    int spanLineStart = 0;
+
+    for (int sIdx = 0; sIdx < lineSpans.length; sIdx++) {
+      final sp = lineSpans[sIdx];
+      if (sp is! TextSpan || sp.text == null || sp.text!.isEmpty) continue;
+      final txt = sp.text!;
+      // Skip ayah ornament markers & short 1-char spans
+      if (txt.contains('﴿') || txt.length < 3) {
+        spanLineStart += txt.length;
+        continue;
+      }
+
+      // Scan words inside this span
+      int i = 0;
+      while (i < txt.length) {
+        // Find word boundaries inside txt
+        while (i < txt.length && txt[i] == ' ') {
+          i++;
+        }
+        final wStart = i;
+        while (i < txt.length && txt[i] != ' ') {
+          i++;
+        }
+        final wEnd = i;
+        if (wEnd - wStart < 3) continue;
+        final word = txt.substring(wStart, wEnd);
+        // Never stretch the sacred name Allah (`لله`)
+        if (word.contains('للَّه') || word.contains('لله')) continue;
+
+        // Find the last valid calligraphic join point inside this word (authentic Uthman Taha style!)
+        int? bestLocalIdx;
+        for (int k = wStart; k < wEnd - 1; k++) {
+          final ch = txt[k];
+          if (!_kashidaDualJoiners.contains(ch)) continue;
+          // Skip past any diacritics attached to `ch`
+          int afterMarks = k + 1;
+          while (afterMarks < wEnd && _arabicDiacriticRe.hasMatch(txt[afterMarks])) {
+            afterMarks++;
+          }
+          if (afterMarks >= wEnd) continue;
+          final nextLetter = txt[afterMarks];
+          if (!_arabicLetterRe.hasMatch(nextLetter)) continue;
+          // Never break Lam-Alif (`لا`) ligature!
+          if (ch == 'ل' && (nextLetter == 'ا' || nextLetter == 'أ' || nextLetter == 'إ' || nextLetter == 'آ' || nextLetter == 'ٱ')) {
+            continue;
+          }
+          bestLocalIdx = afterMarks;
+        }
+        if (bestLocalIdx != null) {
+          insertions.add((spanIdx: sIdx, localIdx: bestLocalIdx, linePos: spanLineStart + bestLocalIdx));
+        }
+      }
+      spanLineStart += txt.length;
+    }
+
+    if (insertions.isEmpty) return 0;
+
+    // Distribute kashidas evenly across eligible words (1 or 2 per word)
+    final perSlot = <int, int>{}; // insertion index -> count of '\u0640'
+    int remaining = targetCount;
+    for (int pass = 0; pass < 2 && remaining > 0; pass++) {
+      for (int idx = 0; idx < insertions.length && remaining > 0; idx++) {
+        perSlot[idx] = (perSlot[idx] ?? 0) + 1;
+        remaining--;
+      }
+    }
+
+    // Apply insertions from RIGHTMOST (highest linePos) to LEFTMOST so all earlier indices stay valid!
+    int totalAdded = 0;
+    final sortedKeys = perSlot.keys.toList()..sort((a, b) => insertions[b].linePos.compareTo(insertions[a].linePos));
+
+    for (final key in sortedKeys) {
+      final ins = insertions[key];
+      final count = perSlot[key]!;
+      final sp = lineSpans[ins.spanIdx] as TextSpan;
+      final txt = sp.text!;
+      final kashidaStr = '\u0640' * count;
+      lineSpans[ins.spanIdx] = TextSpan(
+        text: '${txt.substring(0, ins.localIdx)}$kashidaStr${txt.substring(ins.localIdx)}',
+        style: sp.style,
+        recognizer: sp.recognizer,
+      );
+
+      final pos = ins.linePos;
+      for (int h = 0; h < lineHighlights.length; h++) {
+        final item = lineHighlights[h];
+        lineHighlights[h] = (
+          start: item.start >= pos ? item.start + count : item.start,
+          end: item.end >= pos ? item.end + count : item.end,
+          color: item.color,
+        );
+      }
+      for (int l = 0; l < lineLabels.length; l++) {
+        final item = lineLabels[l];
+        lineLabels[l] = (
+          start: item.start >= pos ? item.start + count : item.start,
+          end: item.end >= pos ? item.end + count : item.end,
+          label: item.label,
+          color: item.color,
+        );
+      }
+      for (int m = 0; m < lineMaddahs.length; m++) {
+        final item = lineMaddahs[m];
+        lineMaddahs[m] = (
+          start: item.start >= pos ? item.start + count : item.start,
+          end: item.end >= pos ? item.end + count : item.end,
+          color: item.color,
+          isTatweel: item.isTatweel,
+        );
+      }
+      totalAdded += count;
+    }
+
+    return totalAdded;
+  }
+
   /// Measures and caches the pixel-exact natural width of a single Uthmani line so
   /// all 15 lines align to 0.5px razor-straight margins AND repeat views hit cache in 0ms!
   double _measureExactLineWidth(String plain, double fontSize, {double wordSpacing = 0.0}) {
@@ -2402,17 +2538,39 @@ class _MushafScreenState extends State<MushafScreen> {
       }
 
       final lineOffset = blockCursor;
-      final rawLineSpan = TextSpan(children: lineSpans);
-      final plainLine = rawLineSpan.toPlainText().trim();
+      var rawLineSpan = TextSpan(children: lineSpans);
+      var plainLine = rawLineSpan.toPlainText().trim();
       final spaceCount = ' '.allMatches(plainLine).length;
       double effectiveWordSpacing = baseWordSpacing;
       if (spaceCount >= 3) {
-        final realWidth = _measureExactLineWidth(plainLine, fontSize, wordSpacing: baseWordSpacing);
+        double realWidth = _measureExactLineWidth(plainLine, fontSize, wordSpacing: baseWordSpacing);
         if (realWidth < targetLineWidth && realWidth >= targetLineWidth * 0.50) {
-          // Cap spread tightly so word gaps stay natural & calligraphic like a printed Mushaf!
-          final maxSpread = (fontSize * 0.58).clamp(6.0, 16.0);
-          final added = ((targetLineWidth - realWidth) / spaceCount).clamp(0.0, maxSpread);
-          effectiveWordSpacing = baseWordSpacing + added;
+          final deficit = targetLineWidth - realWidth;
+          // If the line is noticeably shorter (e.g., Page 156 bottom lines), stretch eligible
+          // Arabic words with authentic Kashida (ـ) first so word gaps stay natural & calligraphic!
+          if (deficit > fontSize * 0.85) {
+            final kashidaWidth = (fontSize * 0.28).clamp(5.0, 12.0);
+            final needed = ((deficit * 0.65) / kashidaWidth).round().clamp(1, 10);
+            final addedChars = _applyKashidaJustification(
+              lineSpans: lineSpans,
+              lineHighlights: lineHighlights,
+              lineLabels: lineLabels,
+              lineMaddahs: lineMaddahs,
+              neededKashidas: needed,
+            );
+            if (addedChars > 0) {
+              localCursor += addedChars;
+              rawLineSpan = TextSpan(children: lineSpans);
+              plainLine = rawLineSpan.toPlainText().trim();
+              realWidth = _measureExactLineWidth(plainLine, fontSize, wordSpacing: baseWordSpacing);
+            }
+          }
+          // Distribute any remaining small deficit smoothly across word spacing
+          if (realWidth < targetLineWidth) {
+            final maxSpread = (fontSize * 0.72).clamp(8.0, 20.0);
+            final added = ((targetLineWidth - realWidth) / spaceCount).clamp(0.0, maxSpread);
+            effectiveWordSpacing = baseWordSpacing + added;
+          }
         }
       }
 
