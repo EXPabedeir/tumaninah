@@ -8,12 +8,16 @@ import '../services/quran_search_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/tajweed_parser.dart';
 
-/// Shows a unified, Arabic-smart Quran Search bottom sheet with 120ms debounce & lazy
-/// infinite-scroll pagination (20 items per batch). Automatically detects Page numbers,
-/// Juz numbers, Surah:Ayah references, Surah names, Ayah openings, and words!
+/// Unified Smart Index & Search Sheet — ONE single search box for EVERYTHING:
+/// Surah name or number, Page number (`167`, `ص 50`), Juz (`جزء 30`), Surah:Ayah (`البقرة 255`),
+/// Ayah opening, or any word! Shows full Surah Cards first + paginated matching Ayahs right below.
+/// When empty, shows the clean 3-tab Mushaf Index (Surahs | 30 Juz | Bookmarks).
 Future<void> showQuranSearchSheet(
   BuildContext context, {
   required bool isAr,
+  required List<int> bookmarkedPages,
+  int initialTab = 0,
+  bool autofocusSearch = true,
   required void Function(AyahModel ayah) onSelectAyah,
   required void Function(int page) onJumpToPage,
 }) {
@@ -26,61 +30,62 @@ Future<void> showQuranSearchSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
-    builder: (_) => _QuranSearchSheetBody(
+    builder: (_) => _UnifiedMushafSearchBody(
       isAr: isAr,
+      bookmarkedPages: bookmarkedPages,
+      initialTab: initialTab,
+      autofocusSearch: autofocusSearch,
       onSelectAyah: onSelectAyah,
       onJumpToPage: onJumpToPage,
     ),
   );
 }
 
-class _QuranSearchSheetBody extends StatefulWidget {
+class _UnifiedMushafSearchBody extends StatefulWidget {
   final bool isAr;
+  final List<int> bookmarkedPages;
+  final int initialTab;
+  final bool autofocusSearch;
   final void Function(AyahModel ayah) onSelectAyah;
   final void Function(int page) onJumpToPage;
 
-  const _QuranSearchSheetBody({
+  const _UnifiedMushafSearchBody({
     required this.isAr,
+    required this.bookmarkedPages,
+    required this.initialTab,
+    required this.autofocusSearch,
     required this.onSelectAyah,
     required this.onJumpToPage,
   });
 
   @override
-  State<_QuranSearchSheetBody> createState() => _QuranSearchSheetBodyState();
+  State<_UnifiedMushafSearchBody> createState() => _UnifiedMushafSearchBodyState();
 }
 
-class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
-  static final List<String> _recentQueries = [];
+class _UnifiedMushafSearchBodyState extends State<_UnifiedMushafSearchBody> {
   static const int _pageSize = 20;
 
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
 
+  late int _browseTab;
   Timer? _debounce;
   QuranSearchMode _mode = QuranSearchMode.all;
   SmartSearchResponse _response = const SmartSearchResponse();
   int _visibleAyahCount = _pageSize;
 
-  static const _quickSuggestionsAr = [
-    'البقرة 255',
-    'إن مع العسر',
-    'ربنا آتنا',
-    'يا أيها الذين آمنوا',
-    'الكهف',
-    'جزء 30',
-    'ص 293',
-    'سبحان الذي',
-  ];
-
   @override
   void initState() {
     super.initState();
+    _browseTab = widget.initialTab.clamp(0, 2);
     QuranSearchService.instance.ensureBuilt();
     _scrollController.addListener(_onScrollPagination);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusNode.requestFocus();
-    });
+    if (widget.autofocusSearch) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    }
   }
 
   @override
@@ -139,36 +144,20 @@ class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
     }
   }
 
-  void _applyQuery(String q) {
-    HapticFeedback.selectionClick();
-    _controller.text = q;
-    _controller.selection = TextSelection.collapsed(offset: q.length);
-    _runSearchNow(q);
-  }
-
-  void _recordRecent(String q) {
-    final t = q.trim();
-    if (t.length < 2) return;
-    _recentQueries.remove(t);
-    _recentQueries.insert(0, t);
-    if (_recentQueries.length > 6) {
-      _recentQueries.removeLast();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = TumaColors.of(context);
     final ar = widget.isAr;
     final query = _controller.text.trim();
+    final isSearching = query.isNotEmpty;
     final maxSheetHeight = MediaQuery.of(context).size.height * 0.88;
-    final totalAyahs = _response.ayahResults.length;
 
     return SizedBox(
       height: maxSheetHeight,
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Drag Handle + Header
             Padding(
@@ -189,7 +178,7 @@ class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
                       const SizedBox(width: 36),
                       Expanded(
                         child: Text(
-                          ar ? 'البحث الذكي في المصحف' : 'Smart Quran Search',
+                          ar ? 'فهرس المصحف والبحث الذكي' : 'Mushaf Index & Smart Search',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: c.textPrimary),
                         ),
@@ -211,27 +200,24 @@ class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
               ),
             ),
 
-            // Unified Smart Search Input
+            // ONE SINGLE UNIFIED SMART SEARCH BOX (Surah / Number / Page / Juz / Ayah / Word)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
                 controller: _controller,
                 focusNode: _focusNode,
-                textDirection: TextDirection.rtl,
+                textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
                 textInputAction: TextInputAction.search,
                 onChanged: _scheduleSearch,
-                onSubmitted: (v) {
-                  _recordRecent(v);
-                  _runSearchNow(v);
-                },
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.textPrimary),
+                onSubmitted: _runSearchNow,
+                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: c.textPrimary),
                 decoration: InputDecoration(
                   hintText: ar
-                      ? 'ابحث بكلمة، بداية آية، سورة، صفحة (ص ٥٠)، جزء...'
-                      : 'Search word, Ayah start, Surah, page, or Juz...',
-                  hintStyle: TextStyle(fontSize: 13, color: c.textSecondary),
+                      ? 'ابحث باسم سورة أو رقمها، صفحة، جزء، أو كلمة من آية...'
+                      : 'Search Surah, number, page, Juz, or Ayah word...',
+                  hintStyle: TextStyle(fontSize: 12.8, color: c.textSecondary),
                   prefixIcon: Icon(Icons.search_rounded, color: c.primary),
-                  suffixIcon: query.isNotEmpty
+                  suffixIcon: isSearching
                       ? IconButton(
                           icon: Icon(Icons.cancel_rounded, size: 19, color: c.textSecondary),
                           onPressed: () {
@@ -260,81 +246,266 @@ class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
             ),
             const SizedBox(height: 10),
 
-            // 3-Mode Filter Pills + Total Result Counter Badge
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _modeChip(
-                            c,
-                            label: ar ? 'الكل (ذكي)' : 'All (Smart)',
-                            icon: Icons.auto_awesome_rounded,
-                            selected: _mode == QuranSearchMode.all,
-                            onTap: () {
-                              setState(() => _mode = QuranSearchMode.all);
-                              _runSearchNow(_controller.text);
-                            },
-                          ),
-                          const SizedBox(width: 6),
-                          _modeChip(
-                            c,
-                            label: ar ? 'بداية الآية' : 'Ayah Start',
-                            icon: Icons.format_align_right_rounded,
-                            selected: _mode == QuranSearchMode.ayahStart,
-                            onTap: () {
-                              setState(() => _mode = QuranSearchMode.ayahStart);
-                              _runSearchNow(_controller.text);
-                            },
-                          ),
-                          const SizedBox(width: 6),
-                          _modeChip(
-                            c,
-                            label: ar ? 'كلمة كاملة' : 'Exact Word',
-                            icon: Icons.spellcheck_rounded,
-                            selected: _mode == QuranSearchMode.exactWord,
-                            onTap: () {
-                              setState(() => _mode = QuranSearchMode.exactWord);
-                              _runSearchNow(_controller.text);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (query.isNotEmpty && totalAyahs > 0) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: c.surfaceEmerald,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        ar
-                            ? '${TajweedParser.toArabicDigits(totalAyahs)} آية'
-                            : '$totalAyahs',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.primary),
-                      ),
-                    ),
+            if (!isSearching) ...[
+              // Clean 3-Tab Index Selector when search box is empty
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: SegmentedButton<int>(
+                  segments: [
+                    ButtonSegment(value: 0, label: Text(ar ? 'السور' : 'Surahs')),
+                    ButtonSegment(value: 1, label: Text(ar ? 'الأجزاء ٣٠' : '30 Juz')),
+                    ButtonSegment(value: 2, label: Text(ar ? 'العلامات' : 'Saved')),
                   ],
+                  selected: {_browseTab},
+                  onSelectionChanged: (s) => setState(() => _browseTab = s.first),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Divider(height: 1, color: c.borderSubtle),
+              Expanded(child: _buildBrowseTabContent(c, ar)),
+            ] else ...[
+              // Smart Search Filter Pills + Total Count when user is typing
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _modeChip(
+                              c,
+                              label: ar ? 'الكل (ذكي)' : 'All (Smart)',
+                              icon: Icons.auto_awesome_rounded,
+                              selected: _mode == QuranSearchMode.all,
+                              onTap: () {
+                                setState(() => _mode = QuranSearchMode.all);
+                                _runSearchNow(_controller.text);
+                              },
+                            ),
+                            const SizedBox(width: 6),
+                            _modeChip(
+                              c,
+                              label: ar ? 'بداية الآية' : 'Ayah Start',
+                              icon: Icons.format_align_right_rounded,
+                              selected: _mode == QuranSearchMode.ayahStart,
+                              onTap: () {
+                                setState(() => _mode = QuranSearchMode.ayahStart);
+                                _runSearchNow(_controller.text);
+                              },
+                            ),
+                            const SizedBox(width: 6),
+                            _modeChip(
+                              c,
+                              label: ar ? 'كلمة كاملة' : 'Exact Word',
+                              icon: Icons.spellcheck_rounded,
+                              selected: _mode == QuranSearchMode.exactWord,
+                              onTap: () {
+                                setState(() => _mode = QuranSearchMode.exactWord);
+                                _runSearchNow(_controller.text);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (_response.ayahResults.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: c.surfaceEmerald,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          ar
+                              ? '${TajweedParser.toArabicDigits(_response.ayahResults.length)} آية'
+                              : '${_response.ayahResults.length}',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.primary),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Divider(height: 1, color: c.borderSubtle),
+              Expanded(
+                child: _response.isEmpty
+                    ? _buildNoMatches(c, ar)
+                    : _buildUnifiedResultsList(c, ar, query),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBrowseTabContent(TumaColors c, bool ar) {
+    if (_browseTab == 0) {
+      final surahs = QuranRepository.instance.surahs;
+      return ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        itemCount: surahs.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        itemBuilder: (_, i) => _buildSurahCard(c, ar, surahs[i]),
+      );
+    }
+    if (_browseTab == 1) {
+      return GridView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.55,
+        ),
+        itemCount: 30,
+        itemBuilder: (_, idx) {
+          final juzNum = idx + 1;
+          final startPg = QuranSearchService.juzStartPages[idx];
+          return InkWell(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(context);
+              widget.onJumpToPage(startPg);
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: c.canvas,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: c.borderSubtle),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    ar ? 'الجزء ${TajweedParser.toArabicDigits(juzNum)}' : 'Juz $juzNum',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.primary),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    ar ? 'ص ${TajweedParser.toArabicDigits(startPg)}' : 'p. $startPg',
+                    style: TextStyle(fontSize: 11, color: c.accentGold, fontWeight: FontWeight.w600),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 10),
-            Divider(height: 1, color: c.borderSubtle),
+          );
+        },
+      );
+    }
+    if (widget.bookmarkedPages.isEmpty) {
+      return Center(
+        child: Text(
+          ar ? 'لا توجد علامات محفوظة بعد' : 'No bookmarks saved yet',
+          style: TextStyle(color: c.textSecondary),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      itemCount: widget.bookmarkedPages.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (_, i) {
+        final pg = widget.bookmarkedPages[i];
+        final ayahs = QuranRepository.instance.ayahsForPage(pg);
+        final sTitle = ayahs.isNotEmpty
+            ? (ar ? TajweedParser.cleanArabicTitle(ayahs.first.surahNameAr) : ayahs.first.surahNameEn)
+            : '';
+        return InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            Navigator.pop(context);
+            widget.onJumpToPage(pg);
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: c.surfaceGold,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: c.accentGold.withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.bookmark_rounded, color: c.accentGold),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    ar ? '$sTitle — صفحة ${TajweedParser.toArabicDigits(pg)}' : '$sTitle — Page $pg',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary),
+                  ),
+                ),
+                Icon(Icons.arrow_forward_ios_rounded, size: 14, color: c.textSecondary),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
-            // Body: Empty Suggestions OR Unified Smart Results with Lazy Pagination
+  /// Full, refined Surah Card widget — used BOTH in the Surahs browse list AND in smart search results!
+  Widget _buildSurahCard(TumaColors c, bool ar, SurahModel s, {bool highlightBorder = false}) {
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        Navigator.pop(context);
+        widget.onJumpToPage(s.startPage);
+      },
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: highlightBorder ? c.surfaceEmerald.withValues(alpha: 0.45) : c.canvas,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: highlightBorder ? c.primary.withValues(alpha: 0.4) : c.borderSubtle,
+            width: highlightBorder ? 1.2 : 1.0,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: c.surfaceEmerald, borderRadius: BorderRadius.circular(11)),
+              child: Text(
+                ar ? TajweedParser.toArabicDigits(s.number) : '${s.number}',
+                style: TextStyle(fontWeight: FontWeight.bold, color: c.primary, fontSize: 13),
+              ),
+            ),
+            const SizedBox(width: 12),
             Expanded(
-              child: query.isEmpty
-                  ? _buildEmptySuggestions(c, ar)
-                  : _response.isEmpty
-                      ? _buildNoMatches(c, ar)
-                      : _buildUnifiedResultsList(c, ar, query),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ar ? TajweedParser.cleanArabicTitle(s.nameAr) : '${s.nameEn} (${TajweedParser.cleanArabicTitle(s.nameAr)})',
+                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: c.textPrimary),
+                  ),
+                  Text(
+                    ar
+                        ? '${s.revelationType == 'Meccan' ? 'مكية' : 'مدنية'} • ${TajweedParser.toArabicDigits(s.ayahs.length)} آية'
+                        : '${s.revelationType} • ${s.ayahs.length} Ayahs',
+                    style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: c.surfaceGold, borderRadius: BorderRadius.circular(999)),
+              child: Text(
+                ar ? 'ص ${TajweedParser.toArabicDigits(s.startPage)}' : 'p. ${s.startPage}',
+                style: TextStyle(fontWeight: FontWeight.bold, color: c.accentGold, fontSize: 12),
+              ),
             ),
           ],
         ),
@@ -351,7 +522,7 @@ class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
     final shownAyahs = math.min(_visibleAyahCount, totalAyahs);
     final hasMore = shownAyahs < totalAyahs;
 
-    final itemCount = (hasSmartTop ? 1 : 0) + shownAyahs + (hasMore ? 1 : 0);
+    final itemCount = (hasSmartTop ? 1 : 0) + (totalAyahs > 0 && hasSmartTop ? 1 : 0) + shownAyahs + (hasMore ? 1 : 0);
 
     return ListView.separated(
       controller: _scrollController,
@@ -359,14 +530,33 @@ class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
       itemCount: itemCount,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (_, idx) {
-        if (hasSmartTop && idx == 0) {
-          return _buildSmartDirectSection(c, ar, query);
+        int cursor = idx;
+        if (hasSmartTop) {
+          if (cursor == 0) {
+            return _buildSmartTopSection(c, ar);
+          }
+          cursor -= 1;
+          if (totalAyahs > 0) {
+            if (cursor == 0) {
+              return Row(
+                children: [
+                  Icon(Icons.format_quote_rounded, size: 15, color: c.primary),
+                  const SizedBox(width: 5),
+                  Text(
+                    ar
+                        ? 'الآيات والكلمات المطابقة (${TajweedParser.toArabicDigits(totalAyahs)})'
+                        : 'Matching Ayahs ($totalAyahs)',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textSecondary),
+                  ),
+                ],
+              );
+            }
+            cursor -= 1;
+          }
         }
-        final ayahIdx = hasSmartTop ? idx - 1 : idx;
-        if (ayahIdx < shownAyahs) {
-          return _buildResultCard(c, ar, _response.ayahResults[ayahIdx], query);
+        if (cursor < shownAyahs) {
+          return _buildResultCard(c, ar, _response.ayahResults[cursor], query);
         }
-        // Pagination footer (auto-loads on scroll, or 1-tap Load More!)
         return Center(
           child: OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
@@ -392,7 +582,7 @@ class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
     );
   }
 
-  Widget _buildSmartDirectSection(TumaColors c, bool ar, String query) {
+  Widget _buildSmartTopSection(TumaColors c, bool ar) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -422,7 +612,6 @@ class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
                 : 'Jump to Page ${_response.directPage}',
             subtitle: _pageSubtitle(ar, _response.directPage!),
             onTap: () {
-              _recordRecent(query);
               Navigator.pop(context);
               widget.onJumpToPage(_response.directPage!);
             },
@@ -442,7 +631,6 @@ class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
                 ? 'يبدأ من صفحة ${TajweedParser.toArabicDigits(_response.directJuz!.startPage)}'
                 : 'Starts at Page ${_response.directJuz!.startPage}',
             onTap: () {
-              _recordRecent(query);
               Navigator.pop(context);
               widget.onJumpToPage(_response.directJuz!.startPage);
             },
@@ -450,47 +638,21 @@ class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
           const SizedBox(height: 8),
         ],
         if (_response.matchingSurahs.isNotEmpty) ...[
-          Text(
-            ar ? 'السور المطابقة' : 'Matching Surahs',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textSecondary),
+          Row(
+            children: [
+              Icon(Icons.menu_book_rounded, size: 15, color: c.primary),
+              const SizedBox(width: 5),
+              Text(
+                ar ? 'السور المطابقة' : 'Matching Surahs',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textSecondary),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _response.matchingSurahs.map((s) {
-              return InkWell(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  _recordRecent(query);
-                  Navigator.pop(context);
-                  widget.onJumpToPage(s.startPage);
-                },
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: c.surfaceEmerald,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: c.primary.withValues(alpha: 0.35)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.menu_book_outlined, size: 15, color: c.primary),
-                      const SizedBox(width: 6),
-                      Text(
-                        ar
-                            ? '${TajweedParser.cleanArabicTitle(s.nameAr)} • ص ${TajweedParser.toArabicDigits(s.startPage)}'
-                            : '${s.nameEn} • p. ${s.startPage}',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.primary),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
+          const SizedBox(height: 8),
+          for (int i = 0; i < _response.matchingSurahs.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _buildSurahCard(c, ar, _response.matchingSurahs[i], highlightBorder: true),
+          ],
         ],
       ],
     );
@@ -588,112 +750,6 @@ class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
     );
   }
 
-  Widget _buildEmptySuggestions(TumaColors c, bool ar) {
-    return ListView(
-      padding: const EdgeInsets.all(18),
-      children: [
-        if (_recentQueries.isNotEmpty) ...[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                ar ? 'عمليات البحث الأخيرة' : 'Recent Searches',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textSecondary),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: () => setState(() => _recentQueries.clear()),
-                child: Text(ar ? 'مسح' : 'Clear', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _recentQueries.map((q) {
-              return InkWell(
-                onTap: () => _applyQuery(q),
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: c.surfaceGold,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: c.accentGold.withValues(alpha: 0.4)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.history_rounded, size: 14, color: c.accentGold),
-                      const SizedBox(width: 5),
-                      Text(q, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textPrimary)),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 18),
-        ],
-        Text(
-          ar ? 'جرّب البحث الذكي (سورة، آية، صفحة، جزء، أو كلمة)' : 'Try Smart Search (Surah, Ayah, Page, Juz, or Word)',
-          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textSecondary),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _quickSuggestionsAr.map((q) {
-            return InkWell(
-              onTap: () => _applyQuery(q),
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-                decoration: BoxDecoration(
-                  color: c.canvas,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: c.borderSubtle),
-                ),
-                child: Text(
-                  q,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.primary),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: c.surfaceEmerald.withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: c.primary.withValues(alpha: 0.2)),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.tips_and_updates_rounded, size: 19, color: c.primary),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  ar
-                      ? 'شريط واحد يفهم قصدك تلقائياً: اكتب «البقرة 255» أو «ص 167» أو «جزء 30» أو اسم سورة أو أي كلمة من الآية بدون تشكيل.'
-                      : 'One smart bar understands everything: type "2:255", "p 167", "juz 30", a Surah name, or any Arabic word.',
-                  style: TextStyle(fontSize: 12, color: c.textPrimary, height: 1.45),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildNoMatches(TumaColors c, bool ar) {
     return Center(
       child: Padding(
@@ -731,7 +787,6 @@ class _QuranSearchSheetBodyState extends State<_QuranSearchSheetBody> {
     return InkWell(
       onTap: () {
         HapticFeedback.selectionClick();
-        if (query.isNotEmpty) _recordRecent(query);
         Navigator.pop(context);
         widget.onSelectAyah(a);
       },
