@@ -18,7 +18,6 @@ import '../utils/tajweed_parser.dart';
 import '../widgets/islamic_mushaf_frame.dart';
 import '../widgets/mushaf_study_sheets.dart';
 import '../widgets/quran_search_sheet.dart';
-import '../widgets/reciter_picker_sheet.dart';
 import '../widgets/tuma_motion.dart';
 import '../widgets/tuma_toast.dart';
 
@@ -421,287 +420,6 @@ class _MushafScreenState extends State<MushafScreen> {
 
   void _openAyahSearch() => _openSurahPicker(autofocusSearch: true);
 
-  void _openQuickSettings() {
-    final c = TumaColors.of(context);
-    final ar = widget.state.isAr;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.82),
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (ctx) => AnimatedBuilder(
-        animation: widget.state,
-        builder: (_, _) => SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Fixed Header with Drag Handle + Explicit Close (✕) Button
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(width: 44, height: 5, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(99))),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        const SizedBox(width: 36),
-                        Expanded(
-                          child: Text(
-                            ar ? 'إعدادات القراءة والتجويد' : 'Reading & Tajweed Controls',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: c.textPrimary),
-                          ),
-                        ),
-                        InkWell(
-                          onTap: () => Navigator.pop(ctx),
-                          borderRadius: BorderRadius.circular(999),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(color: c.surfaceSubtle, shape: BoxShape.circle),
-                            child: Icon(Icons.close_rounded, size: 19, color: c.textPrimary),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Divider(height: 1, color: c.borderSubtle),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-
-                // 6 Clean Font Size Presets (Exact Mushaf Fit + 2 Extra-Large sizes!) + Live Preview
-                Text(ar ? 'حجم خط المصحف' : 'Mushaf Font Size', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textSecondary)),
-                const SizedBox(height: 8),
-                GridView.count(
-                  crossAxisCount: 3,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 6,
-                  crossAxisSpacing: 6,
-                  childAspectRatio: 2.65,
-                  children: [
-                    (ar ? 'مصحف ١٠٠٪' : 'Mushaf Fit', 24.0),
-                    (ar ? 'صغير' : 'Small', 20.0),
-                    (ar ? 'كبير' : 'Large', 28.0),
-                    (ar ? 'ضخم' : 'XL', 34.0),
-                    (ar ? 'كبير جداً' : '2XL', 40.0),
-                    (ar ? 'عملاق' : '3XL', 46.0),
-                  ].map((preset) {
-                    final sel = (widget.state.fontSize - preset.$2).abs() <= 1.8;
-                    return InkWell(
-                      onTap: () => widget.state.setFontSize(preset.$2),
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: sel ? c.primary : c.canvas,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: sel ? c.primary : c.borderSubtle),
-                        ),
-                        child: Text(
-                          preset.$1,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: sel ? c.textOnPrimary : c.textPrimary),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 10),
-                // Live Font Preview Strip
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-                  decoration: BoxDecoration(color: c.canvas, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.borderSubtle)),
-                  child: Text(
-                    'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: widget.state.fontSize.clamp(18, 42), color: c.primary, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // View Mode Toggle
-                Text(ar ? 'طريقة عرض المصحف' : 'Mushaf Display Mode', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textSecondary)),
-                const SizedBox(height: 8),
-                SegmentedButton<MushafViewMode>(
-                  segments: [
-                    ButtonSegment(value: MushafViewMode.fullPage, label: Text(ar ? 'صفحة كاملة' : 'Full Page')),
-                    ButtonSegment(value: MushafViewMode.verseByVerse, label: Text(ar ? 'آية بآية (للترديد)' : 'Verse by Verse')),
-                  ],
-                  selected: {widget.state.mushafViewMode},
-                  onSelectionChanged: (s) => widget.state.setMushafViewMode(s.first),
-                ),
-                const SizedBox(height: 14),
-
-                // 3-Mode Tajweed Selector (Colored Only / Text Only / Colored + Text) + Color Legend
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(color: c.canvas, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.borderSubtle)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        ar ? 'طريقة عرض أحكام التجويد' : 'Tajweed Display Mode',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: c.textPrimary),
-                      ),
-                      const SizedBox(height: 8),
-                      SegmentedButton<TajweedDisplayMode>(
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment(
-                            value: TajweedDisplayMode.coloredOnly,
-                            label: Text(ar ? 'ملوّن فقط' : 'Colored', style: const TextStyle(fontSize: 11.5)),
-                          ),
-                          ButtonSegment(
-                            value: TajweedDisplayMode.textOnly,
-                            label: Text(ar ? 'مكتوب فقط' : 'Text Only', style: const TextStyle(fontSize: 11.5)),
-                          ),
-                          ButtonSegment(
-                            value: TajweedDisplayMode.coloredAndText,
-                            label: Text(ar ? 'ملوّن ومكتوب' : 'Both', style: const TextStyle(fontSize: 11.5)),
-                          ),
-                        ],
-                        selected: {widget.state.tajweedMode},
-                        onSelectionChanged: (s) => widget.state.setTajweedMode(s.first),
-                      ),
-                      if (widget.state.tajweedMode != TajweedDisplayMode.textOnly) ...[
-                        const SizedBox(height: 10),
-                        _tajweedLegendRow(c, ar),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Study & Memorization Helpers (Mutashabihat + Sticky Notes visibility)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                  decoration: BoxDecoration(color: c.canvas, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.borderSubtle)),
-                  child: Column(
-                    children: [
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(ar ? 'تذكرة المتشابهات' : 'Similar Ayahs (Mutashabihat)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                        subtitle: Text(
-                          ar ? 'إشارة لطيفة عند الآيات متشابهة البداية مع موضع الاختلاف' : 'Subtle badge on similar openings with point of difference',
-                          style: TextStyle(fontSize: 11.5, color: c.textSecondary),
-                        ),
-                        value: widget.state.showMutashabihat,
-                        activeThumbColor: c.primary,
-                        onChanged: (v) => widget.state.setShowMutashabihat(v),
-                      ),
-                      Divider(height: 1, color: c.borderSubtle),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(ar ? 'إظهار الملاحظات اللاصقة' : 'Show Sticky Notes', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                        subtitle: Text(
-                          ar ? 'إظهار علامة 📌 فوق الآيات التي سجّلت عليها ملاحظات' : 'Show 📌 markers on ayahs with saved personal notes',
-                          style: TextStyle(fontSize: 11.5, color: c.textSecondary),
-                        ),
-                        value: widget.state.showNotes,
-                        activeThumbColor: c.primary,
-                        onChanged: (v) => widget.state.setShowNotes(v),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Modern Rounded Reciter Selector (16 Reciters!) + Repeat Count + Playback Speed
-                Text(ar ? 'القارئ والتكرار وسرعة التلاوة' : 'Reciter, Repeat & Speed', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textSecondary)),
-                const SizedBox(height: 8),
-                ReciterSelectorTile(state: widget.state),
-                const SizedBox(height: 10),
-                Row(
-                  children: [0, 1, 3, 5].map((cnt) {
-                    final sel = widget.state.repeatCount == cnt;
-                    return Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: InkWell(
-                          onTap: () {
-                            widget.state.setRepeatCount(cnt);
-                            setState(() => _repeatModeEnabled = cnt > 0);
-                          },
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 11),
-                            decoration: BoxDecoration(
-                              color: sel ? c.surfaceGold : c.canvas,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: sel ? c.accentGold : c.borderSubtle, width: sel ? 1.6 : 1),
-                            ),
-                            child: Text(
-                              cnt == 0
-                                  ? (ar ? 'بدون' : 'Off')
-                                  : (ar ? '${TajweedParser.toArabicDigits(cnt)}×' : '$cnt×'),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: sel ? c.primary : c.textSecondary),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 10),
-                // Playback Speed (0.25x, 0.50x, 0.75x, 1.0x — slow-down only, never speed up Quran!)
-                Row(
-                  children: [0.25, 0.50, 0.75, 1.0].map((spd) {
-                    final sel = (widget.state.playbackSpeed - spd).abs() < 0.01;
-                    return Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: InkWell(
-                          onTap: () async {
-                            widget.state.setPlaybackSpeed(spd);
-                            if (_isPlaying) {
-                              await _audioPlayer.setPlaybackRate(spd);
-                            }
-                          },
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 9),
-                            decoration: BoxDecoration(
-                              color: sel ? c.primary : c.canvas,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: sel ? c.primary : c.borderSubtle),
-                            ),
-                            child: Text(
-                              spd == 1.0 ? (ar ? '١× (عادي)' : '1.0×') : '$spd×',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: sel ? c.textOnPrimary : c.textSecondary),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
-          ),
-        ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = TumaColors.of(context);
@@ -886,8 +604,6 @@ class _MushafScreenState extends State<MushafScreen> {
                                   iconColor: topBookmarked ? c.accentGold : c.textPrimary,
                                   size: 34,
                                 ),
-                                const SizedBox(width: 5),
-                                _circleBtn(c, Icons.tune_rounded, _openQuickSettings, size: 34),
                               ],
                             ),
                           ),
@@ -1406,7 +1122,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                             boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 10, offset: const Offset(0, 3))],
                                           ),
                                           child: Icon(
-                                            _touchLocked ? Icons.lock_rounded : Icons.tune_rounded,
+                                            _touchLocked ? Icons.lock_rounded : Icons.draw_rounded,
                                             size: 18,
                                             color: _touchLocked ? c.accentGold : c.primary,
                                           ),
@@ -1416,118 +1132,96 @@ class _MushafScreenState extends State<MushafScreen> {
                                   ),
                                 ],
                               )
-                            : ClipRRect(
-                                borderRadius: BorderRadius.circular(999),
-                                child: BackdropFilter(
-                                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                                  child: Container(
-                                    height: 40,
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                                    decoration: BoxDecoration(
-                                      color: c.surface.withValues(alpha: 0.95),
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(color: c.accentGold.withValues(alpha: 0.55), width: 1.1),
-                                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 16, offset: const Offset(0, 4))],
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        _circleBtn(
-                                          c,
-                                          _touchLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
-                                          () {
-                                            HapticFeedback.selectionClick();
-                                            setState(() {
-                                              _touchLocked = !_touchLocked;
-                                              if (_touchLocked) {
+                            : Center(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: BackdropFilter(
+                                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                                    child: Container(
+                                      height: 40,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                                      decoration: BoxDecoration(
+                                        color: c.surface.withValues(alpha: 0.95),
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(color: c.accentGold.withValues(alpha: 0.55), width: 1.1),
+                                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 16, offset: const Offset(0, 4))],
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _circleBtn(
+                                            c,
+                                            _touchLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                                            () {
+                                              HapticFeedback.selectionClick();
+                                              setState(() {
+                                                _touchLocked = !_touchLocked;
+                                                if (_touchLocked) {
+                                                  _selectedAyah = null;
+                                                  _penMode = false;
+                                                }
+                                              });
+                                              TumaToast.show(
+                                                context,
+                                                _touchLocked
+                                                    ? (ar ? 'تم قفل اللمس — تتبع الآيات بيدك بحرية 🔒' : 'Touch locked — trace ayahs freely 🔒')
+                                                    : (ar ? 'تم فتح اللمس 🔓' : 'Touch unlocked 🔓'),
+                                                icon: _touchLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                                              );
+                                            },
+                                            bg: _touchLocked ? c.surfaceGold : Colors.transparent,
+                                            iconColor: _touchLocked ? c.accentGold : c.textSecondary,
+                                            size: 32,
+                                            tooltip: ar ? 'قفل اللمس' : 'Touch Lock',
+                                          ),
+                                          const SizedBox(width: 8),
+                                          _circleBtn(
+                                            c,
+                                            Icons.draw_rounded,
+                                            () {
+                                              HapticFeedback.selectionClick();
+                                              setState(() {
+                                                _penMode = true;
+                                                _touchLocked = false;
                                                 _selectedAyah = null;
-                                                _penMode = false;
+                                              });
+                                            },
+                                            bg: Colors.transparent,
+                                            iconColor: c.textSecondary,
+                                            size: 32,
+                                            tooltip: ar ? 'القلم والتظليل' : 'Pen & Highlighter',
+                                          ),
+                                          const SizedBox(width: 8),
+                                          TumaPressable(
+                                            onTap: () {
+                                              if (_isPlaying) {
+                                                _stopAudio();
+                                              } else if (pageAyahs.isNotEmpty) {
+                                                _startPlaybackWithFirstTimeCheck(pageAyahs.first);
                                               }
-                                            });
-                                            TumaToast.show(
-                                              context,
-                                              _touchLocked
-                                                  ? (ar ? 'تم قفل اللمس — تتبع الآيات بيدك بحرية 🔒' : 'Touch locked — trace ayahs freely 🔒')
-                                                  : (ar ? 'تم فتح اللمس 🔓' : 'Touch unlocked 🔓'),
-                                              icon: _touchLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
-                                            );
-                                          },
-                                          bg: _touchLocked ? c.surfaceGold : Colors.transparent,
-                                          iconColor: _touchLocked ? c.accentGold : c.textSecondary,
-                                          size: 32,
-                                          tooltip: ar ? 'قفل اللمس' : 'Touch Lock',
-                                        ),
-                                        _circleBtn(
-                                          c,
-                                          Icons.draw_rounded,
-                                          () {
-                                            HapticFeedback.selectionClick();
-                                            setState(() {
-                                              _penMode = true;
-                                              _touchLocked = false;
-                                              _selectedAyah = null;
-                                            });
-                                          },
-                                          bg: Colors.transparent,
-                                          iconColor: c.textSecondary,
-                                          size: 32,
-                                          tooltip: ar ? 'القلم والتظليل' : 'Pen & Highlighter',
-                                        ),
-                                        TumaPressable(
-                                          onTap: () {
-                                            if (_isPlaying) {
-                                              _stopAudio();
-                                            } else if (pageAyahs.isNotEmpty) {
-                                              _startPlaybackWithFirstTimeCheck(pageAyahs.first);
-                                            }
-                                          },
-                                          child: Container(
-                                            width: 32,
-                                            height: 32,
-                                            alignment: Alignment.center,
-                                            decoration: BoxDecoration(
-                                              color: _isPlaying ? c.danger : c.primary,
-                                              shape: BoxShape.circle,
+                                            },
+                                            child: Container(
+                                              width: 32,
+                                              height: 32,
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: _isPlaying ? c.danger : c.primary,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: Icon(_isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded, color: c.textOnPrimary, size: 19),
                                             ),
-                                            child: Icon(_isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded, color: c.textOnPrimary, size: 19),
                                           ),
-                                        ),
-                                        TumaPressable(
-                                          onTap: () {
-                                            const steps = [24.0, 28.0, 34.0, 40.0, 46.0];
-                                            final next = steps.firstWhere((s) => s > widget.state.fontSize + 1.0, orElse: () => 24.0);
-                                            widget.state.setFontSize(next);
-                                          },
-                                          child: Container(
-                                            width: 32,
-                                            height: 32,
-                                            alignment: Alignment.center,
-                                            decoration: BoxDecoration(
-                                              color: c.surfaceSubtle.withValues(alpha: 0.75),
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: Text('أ+', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.primary)),
+                                          const SizedBox(width: 8),
+                                          _circleBtn(
+                                            c,
+                                            Icons.close_rounded,
+                                            () => setState(() => _dockCollapsed = true),
+                                            bg: c.surfaceSubtle.withValues(alpha: 0.75),
+                                            iconColor: c.textSecondary,
+                                            size: 30,
                                           ),
-                                        ),
-                                        _circleBtn(
-                                          c,
-                                          widget.state.mushafViewMode == MushafViewMode.fullPage ? Icons.view_agenda_outlined : Icons.menu_book_rounded,
-                                          () => widget.state.setMushafViewMode(
-                                            widget.state.mushafViewMode == MushafViewMode.fullPage ? MushafViewMode.verseByVerse : MushafViewMode.fullPage,
-                                          ),
-                                          bg: Colors.transparent,
-                                          size: 32,
-                                        ),
-                                        _circleBtn(
-                                          c,
-                                          Icons.close_rounded,
-                                          () => setState(() => _dockCollapsed = true),
-                                          bg: c.surfaceSubtle.withValues(alpha: 0.75),
-                                          iconColor: c.textSecondary,
-                                          size: 30,
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),

@@ -4,6 +4,7 @@ import '../services/update_service.dart';
 import '../services/widget_sync_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../utils/tajweed_parser.dart';
 import '../widgets/reciter_picker_sheet.dart';
 import '../widgets/tuma_toast.dart';
 import '../widgets/update_sheet.dart';
@@ -74,38 +75,244 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
 
-              // Mushaf & Reciter Quick Controls
+              // Mushaf Reading, Font & Tajweed Settings (unified here from Mushaf floating menu!)
               _card(
                 c,
-                title: ar ? 'المصحف والشيخ المفضّل' : 'Mushaf & Preferred Reciter',
+                title: ar ? 'إعدادات القراءة والتجويد' : 'Reading & Tajweed Settings',
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ReciterSelectorTile(state: state),
+                    // 6 Font Size Presets + Live Preview
+                    Text(
+                      ar ? 'حجم خط المصحف' : 'Mushaf Font Size',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textSecondary),
+                    ),
                     const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        (label: ar ? 'مصحف ١٠٠٪' : 'Mushaf', val: 24.0),
+                        (label: ar ? 'صغير' : 'Small', val: 20.0),
+                        (label: ar ? 'كبير' : 'Large', val: 28.0),
+                        (label: ar ? 'ضخم' : 'XL', val: 34.0),
+                        (label: ar ? 'كبير جداً' : '2XL', val: 40.0),
+                        (label: ar ? 'عملاق' : '3XL', val: 46.0),
+                      ].map((p) {
+                        final sel = (state.fontSize - p.val).abs() < 1.5;
+                        return InkWell(
+                          onTap: () => state.setFontSize(p.val),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            width: 100,
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                            decoration: BoxDecoration(
+                              color: sel ? c.primary : c.canvas,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: sel ? c.primary : c.borderSubtle),
+                            ),
+                            child: Text(
+                              p.label,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: sel ? c.textOnPrimary : c.textPrimary,
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: c.canvas,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: c.borderSubtle),
+                      ),
+                      child: Text(
+                        'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
+                        textAlign: TextAlign.center,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          fontFamily: 'UthmanicHafs',
+                          fontSize: state.fontSize.clamp(20.0, 34.0),
+                          fontWeight: FontWeight.w700,
+                          color: c.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Mushaf View Mode
+                    Text(
+                      ar ? 'طريقة عرض المصحف' : 'Mushaf Display Mode',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textSecondary),
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<MushafViewMode>(
+                      segments: [
+                        ButtonSegment(value: MushafViewMode.fullPage, label: Text(ar ? 'صفحة كاملة' : 'Full Page')),
+                        ButtonSegment(value: MushafViewMode.verseByVerse, label: Text(ar ? 'آية بآية (للترديد)' : 'Verse by Verse')),
+                      ],
+                      selected: {state.mushafViewMode},
+                      onSelectionChanged: (s) => state.setMushafViewMode(s.first),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // 3-Mode Tajweed Selector + Color Legend
+                    Text(
+                      ar ? 'طريقة عرض أحكام التجويد' : 'Tajweed Display Mode',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textSecondary),
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<TajweedDisplayMode>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(
+                          value: TajweedDisplayMode.coloredOnly,
+                          label: Text(ar ? 'ملوّن فقط' : 'Colored', style: const TextStyle(fontSize: 11.5)),
+                        ),
+                        ButtonSegment(
+                          value: TajweedDisplayMode.textOnly,
+                          label: Text(ar ? 'مكتوب فقط' : 'Text Only', style: const TextStyle(fontSize: 11.5)),
+                        ),
+                        ButtonSegment(
+                          value: TajweedDisplayMode.coloredAndText,
+                          label: Text(ar ? 'ملوّن ومكتوب' : 'Both', style: const TextStyle(fontSize: 11.5)),
+                        ),
+                      ],
+                      selected: {state.tajweedMode},
+                      onSelectionChanged: (s) => state.setTajweedMode(s.first),
+                    ),
+                    if (state.tajweedMode != TajweedDisplayMode.textOnly) ...[
+                      const SizedBox(height: 10),
+                      _tajweedLegendRow(c, ar),
+                    ],
+                    const SizedBox(height: 10),
+                    Divider(height: 1, color: c.borderSubtle),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(ar ? 'تلوين أحكام التجويد' : 'Color-Coded Tajweed'),
-                      value: state.tajweedEnabled,
+                      title: Text(ar ? 'إطار مزخرف لصفحات المصحف' : 'Ornate Page Border'),
+                      subtitle: Text(
+                        ar ? 'إطار إسلامي مزخرف حول الصفحات (إيقافه يوسّع عرض النص)' : 'Islamic border around pages (turn off for max width)',
+                        style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                      ),
+                      value: state.showOrnateBorder,
                       activeThumbColor: c.primary,
-                      onChanged: (v) => state.setTajweedEnabled(v),
+                      onChanged: (v) => state.setShowOrnateBorder(v),
                     ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(ar ? 'تذكرة المتشابهات' : 'Similar Ayahs (Mutashabihat)'),
+                      subtitle: Text(
+                        ar ? 'إشارة لطيفة عند الآيات متشابهة البداية مع موضع الاختلاف' : 'Subtle badge on similar openings with point of difference',
+                        style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                      ),
+                      value: state.showMutashabihat,
+                      activeThumbColor: c.primary,
+                      onChanged: (v) => state.setShowMutashabihat(v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(ar ? 'إظهار الملاحظات اللاصقة' : 'Show Sticky Notes'),
+                      subtitle: Text(
+                        ar ? 'إظهار علامة 📌 فوق الآيات التي سجّلت عليها ملاحظات' : 'Show 📌 markers on ayahs with saved personal notes',
+                        style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                      ),
+                      value: state.showNotes,
+                      activeThumbColor: c.primary,
+                      onChanged: (v) => state.setShowNotes(v),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Reciter, Repeat Count, Playback Speed & Adhkar Auto-Advance
+              _card(
+                c,
+                title: ar ? 'القارئ والتكرار وسرعة التلاوة' : 'Reciter, Repeat & Playback Speed',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ReciterSelectorTile(state: state),
+                    const SizedBox(height: 12),
+                    Text(
+                      ar ? 'تكرار الآية' : 'Ayah Repeat',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textSecondary),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [0, 1, 3, 5].map((cnt) {
+                        final sel = state.repeatCount == cnt;
+                        return Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: InkWell(
+                              onTap: () => state.setRepeatCount(cnt),
+                              borderRadius: BorderRadius.circular(14),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: sel ? c.surfaceGold : c.canvas,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: sel ? c.accentGold : c.borderSubtle, width: sel ? 1.5 : 1),
+                                ),
+                                child: Text(
+                                  cnt == 0 ? (ar ? 'بدون' : 'Off') : (ar ? '${TajweedParser.toArabicDigits(cnt)}×' : '$cnt×'),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: sel ? c.primary : c.textSecondary),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      ar ? 'سرعة التلاوة (تبطيء للحفظ)' : 'Recitation Speed (Slow-Down)',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textSecondary),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [0.25, 0.50, 0.75, 1.0].map((spd) {
+                        final sel = (state.playbackSpeed - spd).abs() < 0.01;
+                        return Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: InkWell(
+                              onTap: () => state.setPlaybackSpeed(spd),
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 9),
+                                decoration: BoxDecoration(
+                                  color: sel ? c.primary : c.canvas,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: sel ? c.primary : c.borderSubtle),
+                                ),
+                                child: Text(
+                                  spd == 1.0 ? (ar ? '١× (عادي)' : '1.0×') : '$spd×',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: sel ? c.textOnPrimary : c.textSecondary),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 6),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(ar ? 'الانتقال التلقائي في عدّاد الأذكار' : 'Auto-Advance Adhkar Counter'),
                       value: state.autoAdvance,
                       activeThumbColor: c.primary,
                       onChanged: (v) => state.setAutoAdvance(v),
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(ar ? 'إطار مزخرف لصفحات المصحف' : 'Ornate Page Border'),
-                      subtitle: Text(
-                        ar ? 'إيقافه يكبّر الخط لملء عرض الشاشة بالكامل (مُوصى به)' : 'Turn off for edge-to-edge maximum font size',
-                        style: TextStyle(fontSize: 11.5, color: c.textSecondary),
-                      ),
-                      value: state.showOrnateBorder,
-                      activeThumbColor: c.primary,
-                      onChanged: (v) => state.setShowOrnateBorder(v),
                     ),
                   ],
                 ),
@@ -333,7 +540,7 @@ class SettingsScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(ar ? 'طمأنينة • الإصدار ١.٦.٢' : 'Tuma’ninah v1.6.2', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          Text(ar ? 'طمأنينة • الإصدار ١.٧.٠' : 'Tuma’ninah v1.7.0', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
                           Text(ar ? 'المصحف والأذكار Offline ✓' : '100% Offline Ready ✓', style: TextStyle(fontSize: 11.5, color: c.success, fontWeight: FontWeight.w600)),
                         ],
                       ),
@@ -349,6 +556,35 @@ class SettingsScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _tajweedLegendRow(TumaColors c, bool ar) {
+    final items = [
+      (ar ? 'إدغام' : 'Idgham', c.tajweedIdgham),
+      (ar ? 'إخفاء' : 'Ikhfa', c.tajweedIkhfa),
+      (ar ? 'إقلاب' : 'Iqlab', c.tajweedIqlab),
+      (ar ? 'قلقلة' : 'Qalqalah', c.tajweedQalqalah),
+      (ar ? 'مدّ' : 'Madd', c.tajweedMadd),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(color: c.surfaceSubtle, borderRadius: BorderRadius.circular(12)),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 12,
+        runSpacing: 6,
+        children: items
+            .map((e) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(width: 8, height: 8, decoration: BoxDecoration(color: e.$2, shape: BoxShape.circle)),
+                    const SizedBox(width: 4),
+                    Text(e.$1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: e.$2)),
+                  ],
+                ))
+            .toList(),
       ),
     );
   }

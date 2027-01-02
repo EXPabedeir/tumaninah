@@ -54,7 +54,7 @@ class AppState extends ChangeNotifier {
   // Mushaf Preferences
   MushafViewMode mushafViewMode = MushafViewMode.fullPage;
   double fontSize = 24.0;
-  bool showOrnateBorder = false; // false = full-width edge-to-edge max readability; true = ornate chain border
+  bool showOrnateBorder = true; // true = authentic illuminated chain border by default; false = edge-to-edge
   TajweedDisplayMode tajweedMode = TajweedDisplayMode.coloredOnly;
   bool get tajweedEnabled => tajweedMode != TajweedDisplayMode.textOnly;
   String reciterId = 'husary_muallim';
@@ -103,7 +103,7 @@ class AppState extends ChangeNotifier {
     final vmIdx = _prefs.getInt('mushafViewMode') ?? MushafViewMode.fullPage.index;
     mushafViewMode = MushafViewMode.values[vmIdx.clamp(0, 1)];
     fontSize = _prefs.getDouble('fontSize') ?? 24.0;
-    showOrnateBorder = _prefs.getBool('showOrnateBorder') ?? false;
+    showOrnateBorder = _prefs.getBool('showOrnateBorder') ?? true;
     final tmModeIdx = _prefs.getInt('tajweedMode');
     if (tmModeIdx != null) {
       tajweedMode = TajweedDisplayMode.values[tmModeIdx.clamp(0, TajweedDisplayMode.values.length - 1)];
